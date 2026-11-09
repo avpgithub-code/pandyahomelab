@@ -12,6 +12,11 @@ Rules for every pair: internationals only (Test, ODI, T20I); both sides indexabl
 bar) and of the same gender; ICC Full Members only for the data-driven pairs; no Afghanistan men,
 because Cricsheet withholds their matches (CLAUDE.md). Re-run after the data grows; it is
 deterministic for a given database.
+
+A pick whose kind doesn't fit the two players' roles (the profile page's derived role) is switched,
+not rejected: a batter v a bowler is a matchup, two batters or two bowlers a comparison. Keepers
+count as batters; all-rounders fit either, so their picks stay as typed. Each switch prints a
+CHANGED line; picked.csv is never rewritten.
 """
 import argparse
 import csv
@@ -27,7 +32,7 @@ sys.path[:0] = [os.path.join(CRICSTAT, "cricstat-api")]
 from application_logic.services import matches_service, players_service  # noqa: E402
 from application_logic.services.common import team_slugs  # noqa: E402
 from application_logic.services.slugs import player_slug  # noqa: E402
-from db_logic.repository import meta_repo, pages_repo  # noqa: E402
+from db_logic.repository import meta_repo, pages_repo, players_repo  # noqa: E402
 from db_logic.repository.db import ServingDB  # noqa: E402
 
 PICKED = os.path.join(CRICSTAT, "docs", "h2h", "picked.csv")
@@ -54,10 +59,19 @@ COMPARE_QUOTA = {("male", "ODI", "batting"): 3, ("male", "TEST", "batting"): 3,
                  ("female", "ODI", "bowling"): 1, ("female", "T20I", "bowling"): 2}
 COUNTRY_QUOTA = {"male": 20, "female": 10}
 COLUMNS = ["kind", "path", "a", "b", "a_name", "b_name", "gender", "source", "why"]
+SIDE = {"batter": "bat", "wicketkeeper": "bat", "bowler": "bowl"}     # all-rounders: either
 
 
 def path(a: str, b: str) -> str:
     return "-vs-".join(sorted((a, b)))
+
+
+def fit_kind(kind: str, roles) -> str:
+    """The kind that fits two players' roles; the typed one for an all-rounder or unknown role."""
+    sides = {SIDE.get(r) for r in roles}
+    if None in sides:
+        return kind
+    return "comparison" if len(sides) == 1 else "matchup"
 
 
 class Data:
@@ -86,6 +100,14 @@ class Data:
 
     def slug(self, p: dict) -> str:
         return player_slug(p["name"], p["player_id"])
+
+    def role(self, p: dict):
+        """The role the player's profile shows (same basis: ALL, else the most-played scope)."""
+        scopes = players_repo.scopes_played(self.db, p["player_key"])
+        basis = next((s["scope"] for s in scopes if s["scope"] == "ALL"),
+                     scopes[0]["scope"] if scopes else None)
+        return players_service.derive_role(players_repo.career(self.db, p["player_key"], basis)) \
+            if basis else None
 
     def full_names(self, pids):
         missing = [p for p in pids if p not in self.names]
@@ -133,7 +155,7 @@ def main() -> int:
     as_of = (meta_repo.latest_build(d.db) or {}).get("data_as_of") or date.today().isoformat()
     since = "%d%s" % (int(as_of[:4]) - 5, as_of[4:10])
     pairs = balls_between(d)
-    rows, seen, rejected = [], set(), []
+    rows, seen, rejected, changed = [], set(), [], []
 
     def add(kind, a_slug, b_slug, a_name, b_name, gender, source, why):
         p = path(a_slug, b_slug)
@@ -179,18 +201,24 @@ def main() -> int:
         if d.team[pa["player_key"]][1] != d.team[pb["player_key"]][1]:
             rejected.append((where, "a man v a woman"))
             continue
+        roles = (d.role(pa), d.role(pb))
+        fit = fit_kind(kind, roles)
+        switched = "typed %s, but a %s v a %s is a %s" % (kind, roles[0], roles[1], fit)
         why = ""
-        if kind == "matchup":
+        if fit == "matchup":
             scopes = pairs.get(tuple(sorted((pa["player_key"], pb["player_key"]))), {})
             if max((s["balls"] for s in scopes.values()), default=0) < PICKED_MIN_BALLS:
-                rejected.append((where, "fewer than %d balls between them in any format"
-                                 % PICKED_MIN_BALLS))
+                rejected.append((where, "%sfewer than %d balls between them in any format"
+                                 % (switched + ", and " if fit != kind else "",
+                                    PICKED_MIN_BALLS)))
                 continue
             why = matchup_why(scopes)
         na, nb = d.full_names([pa["player_id"], pb["player_id"]])
-        if not add(kind, d.slug(pa), d.slug(pb), na, nb, d.team[pa["player_key"]][1], "picked",
+        if not add(fit, d.slug(pa), d.slug(pb), na, nb, d.team[pa["player_key"]][1], "picked",
                    why):
             rejected.append((where, "listed twice"))
+        elif fit != kind:
+            changed.append((where, switched))
 
     # ── 2. Matchups from the data: the longest duels per gender and format ──
     used = defaultdict(int)
@@ -272,6 +300,8 @@ def main() -> int:
         print("  %-10s picked %3d  data %3d" % (kind, count[(kind, "picked")],
                                                 count[(kind, "data")]))
     print("  total      %d pairs -> %s" % (len(rows), os.path.relpath(OUT, os.getcwd())))
+    for where, why in changed:
+        print("CHANGED %s: %s" % (where, why))
     for where, why in rejected:
         print("NOT USED %s: %s" % (where, why))
     return 1 if rejected else 0
