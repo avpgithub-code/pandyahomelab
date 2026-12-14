@@ -79,6 +79,7 @@ ADRs are immutable. Once accepted, they are not edited. If a decision changes, w
 | 020      | [Project readiness checklist and phase gates](ADR-020-project-readiness-checklist.md) | Accepted |
 | 021      | [MLflow is publicly browsable, read-only](ADR-021-public-read-only-mlflow.md) | Accepted |
 | 022      | [Cross-domain flagship projects (cricstat)](ADR-022-cross-domain-flagship-projects.md) | Accepted |
+| 023      | [LLM environments: local development, cloud-served live answers](ADR-023-llm-environments.md) | Accepted |
 
 ### Stage 2 — Operations (September 2026)
 
@@ -107,4 +108,4 @@ These are placeholders, not commitments. Each will be decided in its own time, w
 ---
 
 _Author: Archit Pandya_
-_Last updated: 2026-09-25 (21 ADRs: Stage 1, Stage 2, V3 architecture, operations)_
+_Last updated: 2026-12-14 (ADR-023 added)_
