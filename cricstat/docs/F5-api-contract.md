@@ -116,8 +116,17 @@ golden-set checks and the eval harness. If a number appears on the site, it came
 | Endpoint | Returns | Used by |
 |---|---|---|
 | `GET /v1/matches?team=&scope=&competition=&from=&to=` | Match list | India at World Cups, fixtures and results |
-| `GET /v1/matches/{match_id}` (*planned*, PHL-23) | Summary scorecard: innings totals, top batters and bowlers, result, method | Match links, agent |
+| `GET /v1/matches/{match_id}` (PHL-23) | Summary scorecard: innings totals, top batters and bowlers, result, method | Match links, agent |
 | `GET /v1/competitions/{slug}/seasons` | Seasons, with winners where known | IPL feature |
+
+Scorecard rules (`/v1/matches/{match_id}`):
+- It starts with the same fields as a row of the match list, then adds `toss`, `stage`, `player_of_match` (a list: it
+  can be empty or hold several), `innings` and `super_overs`.
+- Each innings has its score, `target` (with the reduced overs after rain; null when the source gives none, as in
+  Tests) and the top 3 batters (most runs, then fewest balls) and bowlers (most wickets, then fewest runs).
+- Super overs are listed only in `super_overs`.
+- A tie settled by a super over or bowl-out keeps `result: "tie"`; `winner` and `decided_by` say who went through and how.
+  An awarded match has a `winner` and no `margin`.
 
 ### Leaderboards (the agent's workhorse)
 Built in full in PHL-22. Filters: `metric`, `scope`, `gender`, `from`, `to`, `phase`, `min_innings`, `min_balls`,
@@ -232,7 +241,7 @@ Updated 2026-12-15 (PHL-19). **API** says whether the endpoints behind a tool ex
 | `player_stats(player_id, view, scope)` | `/v1/players/{id}/career`, `/years`, `/phases`, `/splits` | Built | `view` picks one endpoint. These take no date, opponent or venue filter |
 | `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling` | Built | Give `meta.qualification` with the answer |
 | `team_record(team, view, scope, filters)` | `/v1/teams/{slug}/record`, `/head-to-head`, `/results` | Built | Dates work for `record` and `results`; opponent for `head-to-head` only |
-| `match_summary(match_id)` | `/v1/matches/{match_id}` | Planned (PHL-23) | |
+| `match_summary(match_id)` | `/v1/matches/{match_id}` | Built | Top 3 batters and bowlers per innings, not the full card. A tie can still have a `winner`: see `decided_by` |
 | `forecast(team?)` | `/v1/forecasts/wc-2027/latest`, `/history` | Built | No team → the leading teams' chances only |
 | `team_rating(team?, history?)` | `/v1/ratings`, `/v1/ratings/{team_slug}/history` | Built | "Why is India rated so highly?" Men's ODI only. History is the most recent points |
 | `predictor_info()` | `/v1/models/predictor/backtest` | Built | "How accurate is it?" Headline scores and disclosures only |

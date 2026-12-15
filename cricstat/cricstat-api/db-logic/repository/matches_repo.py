@@ -1,4 +1,4 @@
-"""Match list with innings scores, and leaderboards (F5 §3 "Matches" / "Leaderboards")."""
+"""Match list with innings scores, one match's scorecard, and leaderboards (F5 §3)."""
 from typing import Dict, List, NamedTuple, Optional
 
 from db_logic.repository.db import ServingDB
@@ -19,21 +19,57 @@ def _match_filter(db: ServingDB, scope: Optional[str], gender: Optional[str],
     return sql + dates, params + dargs
 
 
+_MATCH = (
+    "SELECT m.match_id, m.start_date, m.end_date, m.format_key, m.gender, m.result,"
+    " m.win_by_runs, m.win_by_wickets, m.win_by_innings, m.method, m.decided_by,"
+    " m.team1_key, m.team2_key, w.name AS winner, v.name AS venue, v.city,"
+    " c.event_name AS competition, c.competition_slug, c.is_featured%s"
+    " FROM matches m JOIN venues v ON v.venue_key = m.venue_key"
+    " LEFT JOIN teams w ON w.team_key = m.winner_key"
+    " LEFT JOIN competitions c ON c.competition_key = m.competition_key")
+
+
 def matches(db: ServingDB, scope: Optional[str], gender: Optional[str], team_key: Optional[int],
             date_from: Optional[str], date_to: Optional[str], limit: int,
             offset: int) -> List[dict]:
     """Matches with play, newest first."""
     where, args = _match_filter(db, scope, gender, team_key, date_from, date_to)
     return db.all(
-        "SELECT m.match_id, m.start_date, m.end_date, m.format_key, m.gender, m.result,"
-        " m.win_by_runs, m.win_by_wickets, m.win_by_innings, m.method, m.decided_by,"
-        " m.team1_key, m.team2_key, w.name AS winner, v.name AS venue, v.city,"
-        " c.event_name AS competition, c.competition_slug, c.is_featured"
-        " FROM matches m JOIN venues v ON v.venue_key = m.venue_key"
-        " LEFT JOIN teams w ON w.team_key = m.winner_key"
-        " LEFT JOIN competitions c ON c.competition_key = m.competition_key"
-        " WHERE m.has_deliveries = 1 %s ORDER BY m.end_date DESC, m.match_id DESC"
+        _MATCH % "" + " WHERE m.has_deliveries = 1 %s ORDER BY m.end_date DESC, m.match_id DESC"
         " LIMIT ? OFFSET ?" % where, args + [limit, offset])
+
+
+def match(db: ServingDB, match_id: str) -> Optional[dict]:
+    """The same columns as a row of `matches`, plus what only a scorecard shows."""
+    return db.one(
+        _MATCH % (", m.match_key, m.season, m.event_stage, m.event_group, m.event_match_number,"
+                  " m.overs_limit, m.balls_per_over, m.toss_winner_key, m.toss_decision")
+        + " WHERE m.match_id = ?", [match_id])
+
+
+def scorecard(db: ServingDB, match_key: int) -> Dict[str, List[dict]]:
+    """Innings (super overs included), every player's figures in them, best first, and the
+    player(s) of the match. Batters who never faced a ball and weren't out are left out."""
+    return {
+        "innings": db.all(
+            "SELECT innings_no, batting_team_key, bowling_team_key, is_super_over, declared,"
+            " forfeited, target_runs, target_overs, total_runs AS runs, total_wickets AS wickets,"
+            " legal_balls FROM innings WHERE match_key = ? ORDER BY innings_no", [match_key]),
+        "batting": db.all(
+            "SELECT b.innings_no, p.player_id, p.name, b.runs, b.balls_faced, b.fours, b.sixes,"
+            " b.is_out, b.dismissal_kind FROM batting_innings b JOIN players p USING (player_key)"
+            " WHERE b.match_key = ? AND (b.balls_faced > 0 OR b.runs > 0 OR b.is_out = 1)"
+            " ORDER BY b.innings_no, b.runs DESC, b.balls_faced, b.batting_position",
+            [match_key]),
+        "bowling": db.all(
+            "SELECT b.innings_no, p.player_id, p.name, b.wickets, b.runs_conceded, b.legal_balls,"
+            " b.maidens, b.dots FROM bowling_innings b JOIN players p USING (player_key)"
+            " WHERE b.match_key = ?"
+            " ORDER BY b.innings_no, b.wickets DESC, b.runs_conceded, b.legal_balls DESC, p.name",
+            [match_key]),
+        "player_of_match": db.all(
+            "SELECT p.player_id, p.name FROM player_of_match x JOIN players p USING (player_key)"
+            " WHERE x.match_key = ? ORDER BY p.name", [match_key])}
 
 
 def innings_scores(db: ServingDB, match_ids: List[str]) -> Dict[str, List[dict]]:

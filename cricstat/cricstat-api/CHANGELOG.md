@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added (2026-12-15, PHL-23)
+- `GET /v1/matches/{match_id}`: summary scorecard with toss, player of the match, each innings' score and target, its top
+  3 batters and bowlers, and super overs listed apart.
+
 ### Changed (2026-12-15, PHL-22)
 - **Unsupported filters return 400** on every `/v1` endpoint (admin excepted). They used to be ignored but echoed in
   `meta.filters`. Blank filters are no longer echoed.
