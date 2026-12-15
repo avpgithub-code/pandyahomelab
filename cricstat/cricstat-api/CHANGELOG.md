@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed (2026-12-15, PHL-22)
+- **Unsupported filters return 400** on every `/v1` endpoint (admin excepted). They used to be ignored but echoed in
+  `meta.filters`. Blank filters are no longer echoed.
+- Leaderboards: metrics average, strike_rate, hundreds, sixes (batting) and economy, average, strike_rate, dots (bowling);
+  filters phase, min_innings, min_balls, min_wickets, sort; `meta.qualification`. New row fields: balls_faced, hundreds,
+  sixes; legal_balls, strike_rate, dots.
+- Leaderboards look up the team only for the players listed, which was most of the time on a cold cache.
+
 ### Added (2026-10-07, P0.5)
 - Player profile: `full_name` now prefers the Wikidata English label (same surname required),
   then the Register variant; `bio` carries date of birth, birthplace and country for sport from

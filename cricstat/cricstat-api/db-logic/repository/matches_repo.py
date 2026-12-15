@@ -1,5 +1,5 @@
 """Match list with innings scores, and leaderboards (F5 §3 "Matches" / "Leaderboards")."""
-from typing import Dict, List, Optional
+from typing import Dict, List, NamedTuple, Optional
 
 from db_logic.repository.db import ServingDB
 from db_logic.repository.players_repo import _dates
@@ -52,29 +52,87 @@ def innings_scores(db: ServingDB, match_ids: List[str]) -> Dict[str, List[dict]]
     return out
 
 
-def leaders(db: ServingDB, kind: str, scope: Optional[str], gender: Optional[str],
-            date_from: Optional[str], date_to: Optional[str], limit: int) -> List[dict]:
-    """Top run-scorers (kind='batting') or wicket-takers ('bowling'), super overs excluded.
-    Matches are chosen first (indexed), then atoms are read by primary key."""
+class Board(NamedTuple):
+    """What a leaderboard ranks. `value` and the totals it uses are columns of the grouped query."""
+    value: str                       # SQL over the totals; NULL (no balls, no wickets) is left out
+    best_first: str                  # "asc" or "desc"
+    volume: Optional[str] = None     # ratios only: the total a minimum applies to by default...
+    floor: int = 0                   # ...and that minimum, when the caller gives none
+
+
+BATTING = {
+    "runs": Board("runs", "desc"),
+    "average": Board("runs * 1.0 / NULLIF(outs, 0)", "desc", "innings", 20),
+    "strike_rate": Board("runs * 100.0 / NULLIF(balls_faced, 0)", "desc", "balls_faced", 500),
+    "hundreds": Board("hundreds", "desc"),
+    "sixes": Board("sixes", "desc"),
+}
+BOWLING = {
+    "wickets": Board("wickets", "desc"),
+    "economy": Board("runs_conceded * 6.0 / NULLIF(legal_balls, 0)", "asc", "legal_balls", 600),
+    "average": Board("runs_conceded * 1.0 / NULLIF(wickets, 0)", "asc", "legal_balls", 600),
+    "strike_rate": Board("legal_balls * 1.0 / NULLIF(wickets, 0)", "asc", "legal_balls", 600),
+    "dots": Board("dots", "desc"),
+}
+BOARDS = {"batting": BATTING, "bowling": BOWLING}
+
+# Totals per player, from the innings atoms or, for one phase, from phase_stats (which holds no
+# sixes, dots or scores, and never super overs).
+_TOTALS = {
+    ("batting", False): (
+        "SUM(a.runs) AS runs, SUM(a.balls_faced) AS balls_faced, SUM(a.is_out) AS outs,"
+        " MAX(a.runs) AS best, SUM(a.runs >= 100) AS hundreds, SUM(a.sixes) AS sixes",
+        "batting_innings a", "a.is_super_over = 0"),
+    ("bowling", False): (
+        "SUM(a.wickets) AS wickets, SUM(a.legal_balls) AS legal_balls,"
+        " SUM(a.runs_conceded) AS runs_conceded, SUM(a.dots) AS dots",
+        "bowling_innings a", "a.is_super_over = 0"),
+    ("batting", True): (
+        "SUM(a.bat_runs) AS runs, SUM(a.bat_balls) AS balls_faced, SUM(a.bat_outs) AS outs,"
+        " NULL AS best, NULL AS hundreds, NULL AS sixes",
+        "phase_stats a", "a.phase = ? AND (a.bat_balls > 0 OR a.bat_outs > 0)"),
+    ("bowling", True): (
+        "SUM(a.bowl_wkts) AS wickets, SUM(a.bowl_balls) AS legal_balls,"
+        " SUM(a.bowl_runs) AS runs_conceded, NULL AS dots",
+        "phase_stats a", "a.phase = ? AND (a.bowl_balls > 0 OR a.bowl_runs > 0)"),
+}
+_TIES = {"batting": "runs DESC, innings ASC", "bowling": "wickets DESC, runs_conceded ASC"}
+
+
+def leaders(db: ServingDB, kind: str, metric: str, scope: Optional[str], gender: Optional[str],
+            date_from: Optional[str], date_to: Optional[str], phase: Optional[str],
+            minimums: Dict[str, int], floor: int, sort: str, limit: int) -> List[dict]:
+    """Players ranked by one metric. `minimums` maps a total (innings, balls_faced, legal_balls,
+    wickets) to the least a player needs. Without any, a ratio gets `floor`, or a fifth of the
+    busiest player's total where that is lower (one season, one phase), so short windows still
+    have a list; `floor` in each row says what was used.
+
+    Matches are chosen first (indexed), then atoms are read by primary key. Each player's latest
+    team is looked up only for the rows returned: doing it for everyone took most of the time."""
+    board = BOARDS[kind][metric]
+    totals, table, only = _TOTALS[kind, phase is not None]
     where, args = _match_filter(db, scope, gender, None, date_from, date_to)
-    chosen = "a.match_key IN (SELECT m.match_key FROM matches m WHERE m.has_deliveries = 1 %s)" \
-        % where
-    if kind == "batting":
-        sql = ("SELECT p.player_id, p.name, COUNT(*) AS innings, COUNT(DISTINCT a.match_key) AS"
-               " matches, SUM(a.runs) AS runs, SUM(a.balls_faced) AS balls_faced,"
-               " SUM(a.is_out) AS outs, MAX(a.runs) AS best,"
-               " (SELECT t.name FROM batting_innings b JOIN teams t ON t.team_key = b.team_key"
-               "  WHERE b.player_key = a.player_key ORDER BY b.start_date DESC LIMIT 1) AS team"
-               " FROM batting_innings a JOIN players p USING (player_key)"
-               " WHERE %s AND a.is_super_over = 0 GROUP BY a.player_key"
-               " ORDER BY runs DESC, innings ASC LIMIT ?")
-    else:
-        sql = ("SELECT p.player_id, p.name, COUNT(*) AS innings, COUNT(DISTINCT a.match_key) AS"
-               " matches, SUM(a.wickets) AS wickets, SUM(a.legal_balls) AS legal_balls,"
-               " SUM(a.runs_conceded) AS runs_conceded,"
-               " (SELECT t.name FROM bowling_innings b JOIN teams t ON t.team_key = b.team_key"
-               "  WHERE b.player_key = a.player_key ORDER BY b.start_date DESC LIMIT 1) AS team"
-               " FROM bowling_innings a JOIN players p USING (player_key)"
-               " WHERE %s AND a.is_super_over = 0 GROUP BY a.player_key"
-               " ORDER BY wickets DESC, runs_conceded ASC LIMIT ?")
-    return db.all(sql % chosen, args + [limit])
+    args = list(args) + ([phase] if phase else [])
+    least_sql = "0"
+    if board.volume and not minimums:
+        least_sql = "MIN(%d, (MAX(%s) OVER () + 4) / 5)" % (floor, board.volume)
+    keep = ["value IS NOT NULL"]
+    if board.volume and not minimums:
+        keep.append("%s >= floor" % board.volume)
+    for column, least in sorted(minimums.items()):
+        keep.append("%s >= ?" % column)
+        args.append(least)
+    order = "value %s, %s, player_key" % ("ASC" if sort == "asc" else "DESC", _TIES[kind])
+    atoms = "batting_innings" if kind == "batting" else "bowling_innings"
+    return db.all(
+        "WITH g AS (SELECT a.player_key, COUNT(*) AS innings,"
+        "  COUNT(DISTINCT a.match_key) AS matches, " + totals + " FROM " + table +
+        "  WHERE a.match_key IN (SELECT m.match_key FROM matches m WHERE m.has_deliveries = 1"
+        + where + ") AND " + only + " GROUP BY a.player_key),"
+        " r AS (SELECT g.*, " + board.value + " AS value, " + least_sql + " AS floor FROM g),"
+        " top AS (SELECT * FROM r WHERE " + " AND ".join(keep) + " ORDER BY " + order +
+        "  LIMIT ?)"
+        " SELECT top.*, p.player_id, p.name,"
+        "  (SELECT t.name FROM " + atoms + " b JOIN teams t ON t.team_key = b.team_key"
+        "   WHERE b.player_key = top.player_key ORDER BY b.start_date DESC LIMIT 1) AS team"
+        " FROM top JOIN players p USING (player_key) ORDER BY " + order, args + [limit])

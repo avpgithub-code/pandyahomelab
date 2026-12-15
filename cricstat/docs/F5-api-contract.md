@@ -40,9 +40,9 @@ golden-set checks and the eval harness. If a number appears on the site, it came
   | `phase` | `powerplay` · `middle` · `death` |
   | `min_innings`, `min_balls`, `min_wickets` | qualification thresholds |
   | `limit`, `offset` | `limit` ≤ 100, default 20 |
-- **Unsupported filters are errors** (2026-12-15, PHL-22; *planned*): a query parameter the endpoint doesn't support
-  returns 400 naming it, and `meta.filters` lists only filters that were applied. Until PHL-22 ships, unknown
-  parameters are ignored but still echoed in `meta.filters`.
+- **Unsupported filters are errors** (PHL-22): a query parameter the endpoint doesn't support returns 400 naming it and
+  listing the ones it takes. `meta.filters` lists only filters that were applied; blank ones are left out. Server-rendered
+  pages (`/pages/…`) are exempt, because links to them carry tracking parameters.
 - **Numbers:** returned unrounded. Undefined values (e.g. an average with no dismissals) are `null`.
   The page shows "—". Display is the page's job: ratios are cut to 2 decimals, not rounded (F4 R23).
 - **Every response uses one envelope**, which also carries the provenance the Ask page shows:
@@ -120,8 +120,8 @@ golden-set checks and the eval harness. If a number appears on the site, it came
 | `GET /v1/competitions/{slug}/seasons` | Seasons, with winners where known | IPL feature |
 
 ### Leaderboards (the agent's workhorse)
-**Built today:** `metric=runs` (batting) and `metric=wickets` (bowling), with `scope`, `gender`, `from`, `to`, `limit`.
-Any other metric returns 400. The rest of this section is *planned* in PHL-22.
+Built in full in PHL-22. Filters: `metric`, `scope`, `gender`, `from`, `to`, `phase`, `min_innings`, `min_balls`,
+`min_wickets` (bowling only), `sort`, `limit`.
 
 | Endpoint | Returns |
 |---|---|
@@ -131,12 +131,20 @@ Any other metric returns 400. The rest of this section is *planned* in PHL-22.
 Example: "best death-overs economy in IPL since 2020, min 30 overs" becomes
 `/v1/leaderboards/bowling?metric=economy&scope=ipl&from=2020&phase=death&min_balls=180&sort=asc`.
 
-Rules for PHL-22:
+Rules:
 - `sort` is `asc` or `desc`. The default puts the best first: ascending for economy, bowling average and bowling
   strike rate; descending for everything else.
-- Averages, strike rates and economy always apply a minimum (`min_innings`, `min_balls` or `min_wickets`). If the
-  caller gives none, the API uses a default and returns it as the qualification used.
-- `phase` works for limited-overs scopes only (422 otherwise), and not with `hundreds` (422).
+- Averages, strike rates and economy always have a minimum. If the caller gives none, the API uses the lower of a
+  standard minimum and a fifth of the busiest player's total, so a single season or phase still gives a list.
+  | Ratio | Standard minimum |
+  |---|---|
+  | Batting average | 20 innings |
+  | Batting strike rate | 500 balls |
+  | Bowling average, economy, strike rate | 600 balls; 2,000 for Tests and other multi-day formats |
+- `meta.qualification` says what was needed to be listed, e.g. `{"min_balls": 180, "default": false}`; `default` is true
+  when the API chose it.
+- `phase` needs one limited-overs format or league as the `scope` (422 otherwise). Hundreds, sixes and dot balls are not
+  recorded by phase, so ranking by them with a `phase` is a 422, and they are `null` in the rows.
 
 ### Predictor (data written by `cricstat-models`, P1)
 | Endpoint | Returns | Used by |
@@ -222,7 +230,7 @@ Updated 2026-12-15 (PHL-19). **API** says whether the endpoints behind a tool ex
 | `resolve_player(name, gender?, team?)` | `/v1/search?type=player` | Built | Ambiguous → candidates, which the agent sends as a `clarify` event |
 | `resolve_team(name, gender?)` | `/v1/search?type=team`, then `/v1/ratings` | Built | Same. The ratings are checked only when the search finds nothing: Afghanistan men have a forecast but no match data |
 | `player_stats(player_id, view, scope)` | `/v1/players/{id}/career`, `/years`, `/phases`, `/splits` | Built | `view` picks one endpoint. These take no date, opponent or venue filter |
-| `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling` | Partly (PHL-22) | Runs and wickets only until then |
+| `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling` | Built | Give `meta.qualification` with the answer |
 | `team_record(team, view, scope, filters)` | `/v1/teams/{slug}/record`, `/head-to-head`, `/results` | Built | Dates work for `record` and `results`; opponent for `head-to-head` only |
 | `match_summary(match_id)` | `/v1/matches/{match_id}` | Planned (PHL-23) | |
 | `forecast(team?)` | `/v1/forecasts/wc-2027/latest`, `/history` | Built | No team → the leading teams' chances only |
