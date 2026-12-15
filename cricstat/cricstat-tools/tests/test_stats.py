@@ -22,8 +22,8 @@ def capi(cards):
 
 
 def test_ratios_are_cut_not_rounded():
-    assert [cut(v) for v in (6.5577, 44.5989, 8.29, 100.0, 0.0, None)] == \
-        [6.55, 44.59, 8.29, 100.0, 0.0, None]
+    assert [cut(v) for v in (6.5577, 44.5989, 8.29, 0.0, None, 1e30, float("inf"))] == \
+        [6.55, 44.59, 8.29, 0.0, None, 1e30, None]
 
 
 def test_how_a_match_ended():

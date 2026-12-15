@@ -31,6 +31,10 @@ class Registry:
                 raise ValueError("two tools named %r" % t.name)
             self._tools[t.name] = t
 
+    def plus(self, *tools: Tool) -> "Registry":
+        """A new registry with these tools as well; this one is unchanged."""
+        return Registry([*self._tools.values(), *tools])
+
     def schemas(self) -> List[dict]:
         """Name, description and JSON Schema per tool, ready for an LLM API or MCP."""
         return [{"name": t.name, "description": t.description,
