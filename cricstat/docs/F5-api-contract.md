@@ -220,15 +220,15 @@ Updated 2026-12-15 (PHL-19). **API** says whether the endpoints behind a tool ex
 | Tool | Calls | API | Notes |
 |---|---|---|---|
 | `resolve_player(name, gender?, team?)` | `/v1/search?type=player` | Built | Ambiguous → candidates, which the agent sends as a `clarify` event |
-| `resolve_team(name, gender?)` | `/v1/search?type=team` | Built | Same |
+| `resolve_team(name, gender?)` | `/v1/search?type=team`, then `/v1/ratings` | Built | Same. The ratings are checked only when the search finds nothing: Afghanistan men have a forecast but no match data |
 | `player_stats(player_id, view, scope)` | `/v1/players/{id}/career`, `/years`, `/phases`, `/splits` | Built | `view` picks one endpoint. These take no date, opponent or venue filter |
 | `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling` | Partly (PHL-22) | Runs and wickets only until then |
 | `team_record(team, view, scope, filters)` | `/v1/teams/{slug}/record`, `/head-to-head`, `/results` | Built | Dates work for `record` and `results`; opponent for `head-to-head` only |
 | `match_summary(match_id)` | `/v1/matches/{match_id}` | Planned (PHL-23) | |
 | `forecast(team?)` | `/v1/forecasts/wc-2027/latest`, `/history` | Built | No team → the leading teams' chances only |
-| `team_rating(team?, history?)` | `/v1/ratings`, `/v1/ratings/{team_slug}/history` | Built | "Why is India favourite?" Men's ODI only. History is the most recent points |
+| `team_rating(team?, history?)` | `/v1/ratings`, `/v1/ratings/{team_slug}/history` | Built | "Why is India rated so highly?" Men's ODI only. History is the most recent points |
 | `predictor_info()` | `/v1/models/predictor/backtest` | Built | "How accurate is it?" Headline scores and disclosures only |
-| `fixtures(team?, limit?)` | `/v1/forecasts/wc-2027/fixtures` | Built | "When do they play next?" Leaves out venue photos and history |
+| `fixtures(team?, limit?)` | `/v1/forecasts/wc-2027/fixtures` | Built | "When do they play at the World Cup?" World Cup matches only. Leaves out venue photos and history |
 | `run_sql(query)` (fallback) | **Internal only:** a read-only connection to the semantic views, SELECT-only (parsed), LIMIT-wrapped, time-limited | PHL-25 | Never exposed through the public API |
 
 The **MCP server** (P6) exposes the same tools, except `run_sql`, by calling the same endpoints. The **eval harness**
