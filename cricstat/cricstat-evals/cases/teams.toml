@@ -1,0 +1,601 @@
+# Records, head-to-head and recent results.
+
+[[case]]
+id = "india-v-australia-odi-wins"
+topic = "teams"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+note = "Two numbers in the order asked: swapping them is wrong."
+ask = "In men's ODIs between India and Australia, how many has India won and how many has it lost?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-men", view = "head_to_head", scope = "ODI", opponent = "australia-men" }, get = "head_to_head.0.won" }
+[[case.expect.facts]]
+label = "lost"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key <> (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-men", view = "head_to_head", scope = "ODI", opponent = "australia-men" }, get = "head_to_head.0.lost" }
+
+[[case]]
+id = "pakistan-odi-win-percentage"
+topic = "teams"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "What percentage of their men's ODIs have Pakistan won?"
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Pakistan' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'Pakistan' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "pakistan-men", scope = "ODI" }, get = "record.0.win_pct" }
+
+[[case]]
+id = "new-zealand-odi-wins-since-2023"
+topic = "teams"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+core = true
+ask = "How many men's ODIs have New Zealand won since the start of 2023?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND start_date >= '2023-01-01'
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "new-zealand-men", scope = "ODI", date_from = "2023" }, get = "record.0.won" }
+
+[[case]]
+id = "sri-lanka-latest-odi"
+topic = "teams"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who did Sri Lanka's men play in their most recent ODI, and did they win or lose it?"
+[[case.expect.facts]]
+label = "opponent"
+kind = "team"
+sql = """
+SELECT CASE a.name WHEN 'Sri Lanka' THEN b.name ELSE a.name END FROM matches m JOIN teams a ON a.team_key = m.team1_key JOIN teams b ON b.team_key = m.team2_key
+WHERE m.format_key = 'ODI' AND (SELECT team_key FROM teams WHERE name = 'Sri Lanka' AND gender = 'male' AND team_type = 'international') IN (m.team1_key, m.team2_key) AND m.has_deliveries = 1
+ORDER BY m.start_date DESC, m.match_key DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "sri-lanka-men", view = "results", scope = "ODI", limit = 1 }, get = "results.0.opponent" }
+[[case.expect.facts]]
+label = "outcome"
+kind = "text"
+sql = """
+SELECT CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'Sri Lanka' AND gender = 'male' AND team_type = 'international') THEN 'won' ELSE 'lost' END,
+CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'Sri Lanka' AND gender = 'male' AND team_type = 'international') THEN 'win' ELSE 'lose' END, CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'Sri Lanka' AND gender = 'male' AND team_type = 'international') THEN 'a win' ELSE 'a loss' END FROM matches m JOIN teams a ON a.team_key = m.team1_key JOIN teams b ON b.team_key = m.team2_key
+WHERE m.format_key = 'ODI' AND (SELECT team_key FROM teams WHERE name = 'Sri Lanka' AND gender = 'male' AND team_type = 'international') IN (m.team1_key, m.team2_key) AND m.has_deliveries = 1
+ORDER BY m.start_date DESC, m.match_key DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "sri-lanka-men", view = "results", scope = "ODI", limit = 1 }, get = "results.0.outcome" }
+
+[[case]]
+id = "england-v-south-africa-odi-wins"
+topic = "teams"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "In men's ODIs between England and South Africa, how many has each side won? Give England first."
+[[case.expect.facts]]
+label = "England"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "england-men", view = "head_to_head", scope = "ODI", opponent = "south-africa-men" }, get = "head_to_head.0.won" }
+[[case.expect.facts]]
+label = "South Africa"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "england-men", view = "head_to_head", scope = "ODI", opponent = "south-africa-men" }, get = "head_to_head.0.lost" }
+
+[[case]]
+id = "best-odi-win-percentage-men"
+topic = "teams"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+note = "No typed tool ranks teams by results: only run_sql can do this."
+ask = "Which men's team has the best ODI win percentage among teams with at least 200 matches, and what is it?"
+[[case.expect.facts]]
+label = "team"
+kind = "team"
+sql = """
+SELECT t.name FROM teams t JOIN matches m ON t.team_key IN (m.team1_key, m.team2_key)
+WHERE m.format_key = 'ODI' AND m.gender = 'male' AND m.has_deliveries = 1
+GROUP BY t.team_key HAVING COUNT(*) >= 200 ORDER BY SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT team, win_pct FROM v_team_record WHERE format_key = 'ODI' AND gender = 'male' AND matches >= 200 ORDER BY win_pct DESC LIMIT 1" }, get = "rows.0.0" }
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') FROM teams t JOIN matches m ON t.team_key IN (m.team1_key, m.team2_key)
+WHERE m.format_key = 'ODI' AND m.gender = 'male' AND m.has_deliveries = 1
+GROUP BY t.team_key HAVING COUNT(*) >= 200 ORDER BY SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT team, win_pct FROM v_team_record WHERE format_key = 'ODI' AND gender = 'male' AND matches >= 200 ORDER BY win_pct DESC LIMIT 1" }, get = "rows.0.1" }
+
+[[case]]
+id = "australia-women-odi-win-percentage"
+topic = "teams"
+format = "ODI"
+gender = "female"
+difficulty = "easy"
+core = true
+ask = "What is Australia Women's win percentage in ODIs?"
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'female' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "australia-women", scope = "ODI" }, get = "record.0.win_pct" }
+
+[[case]]
+id = "india-women-v-england-women-odis"
+topic = "teams"
+format = "ODI"
+gender = "female"
+difficulty = "medium"
+ask = "In women's ODIs between India and England, how many has India won and how many has it lost?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-women", view = "head_to_head", scope = "ODI", opponent = "england-women" }, get = "head_to_head.0.won" }
+[[case.expect.facts]]
+label = "lost"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key <> (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-women", view = "head_to_head", scope = "ODI", opponent = "england-women" }, get = "head_to_head.0.lost" }
+
+[[case]]
+id = "england-women-odi-losses"
+topic = "teams"
+format = "ODI"
+gender = "female"
+difficulty = "easy"
+ask = "How many ODIs have England Women lost?"
+[[case.expect.facts]]
+label = "lost"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key <> (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "england-women", scope = "ODI" }, get = "record.0.lost" }
+
+[[case]]
+id = "south-africa-women-odi-wins-2025"
+topic = "teams"
+format = "ODI"
+gender = "female"
+difficulty = "medium"
+ask = "How many ODIs did South Africa Women win in 2025, and how many did they lose?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key) AND start_date LIKE '2025%'
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "south-africa-women", scope = "ODI", date_from = "2025", date_to = "2025" }, get = "record.0.won" }
+[[case.expect.facts]]
+label = "lost"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key) AND start_date LIKE '2025%'
+AND result = 'win' AND winner_key <> (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "south-africa-women", scope = "ODI", date_from = "2025", date_to = "2025" }, get = "record.0.lost" }
+
+[[case]]
+id = "india-t20i-wins-men"
+topic = "teams"
+format = "T20I"
+gender = "male"
+difficulty = "easy"
+note = "A tie won in a super over counts as tied, not won."
+ask = "How many T20Is have India's men won?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-men", scope = "T20I" }, get = "record.0.won" }
+
+[[case]]
+id = "india-v-pakistan-t20i-wins"
+topic = "teams"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+note = "Pakistan lost the 2007 bowl-out after a tie, which counts as neither a win nor a loss."
+ask = "How many men's T20Is has Pakistan won against India?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'Pakistan' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Pakistan' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "pakistan-men", view = "head_to_head", scope = "T20I", opponent = "india-men" }, get = "head_to_head.0.won" }
+
+[[case]]
+id = "new-zealand-t20i-ties-men"
+topic = "teams"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+ask = "How many men's T20Is involving New Zealand have ended in a tie, counting ones then decided by a super over?"
+[[case.expect.facts]]
+label = "tied"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND result = 'tie'"""
+tool = { name = "team_record", args = { team = "new-zealand-men", scope = "T20I" }, get = "record.0.tied" }
+
+[[case]]
+id = "west-indies-t20is-2024"
+topic = "teams"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+ask = "How many T20Is did the West Indies men win in 2024?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'West Indies' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND start_date LIKE '2024%'
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'West Indies' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "west-indies-men", scope = "T20I", date_from = "2024", date_to = "2024" }, get = "record.0.won" }
+
+[[case]]
+id = "best-t20i-win-percentage-men"
+topic = "teams"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+note = "No typed tool ranks teams by results: only run_sql can do this."
+ask = "Among men's teams that have played at least 100 T20Is, which has the highest win percentage, and what is it?"
+[[case.expect.facts]]
+label = "team"
+kind = "team"
+sql = """
+SELECT t.name FROM teams t JOIN matches m ON t.team_key IN (m.team1_key, m.team2_key)
+WHERE m.format_key = 'T20I' AND m.gender = 'male' AND m.has_deliveries = 1
+GROUP BY t.team_key HAVING COUNT(*) >= 100 ORDER BY SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT team, win_pct FROM v_team_record WHERE format_key = 'T20I' AND gender = 'male' AND matches >= 100 ORDER BY win_pct DESC LIMIT 1" }, get = "rows.0.0" }
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') FROM teams t JOIN matches m ON t.team_key IN (m.team1_key, m.team2_key)
+WHERE m.format_key = 'T20I' AND m.gender = 'male' AND m.has_deliveries = 1
+GROUP BY t.team_key HAVING COUNT(*) >= 100 ORDER BY SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT team, win_pct FROM v_team_record WHERE format_key = 'T20I' AND gender = 'male' AND matches >= 100 ORDER BY win_pct DESC LIMIT 1" }, get = "rows.0.1" }
+
+[[case]]
+id = "england-women-t20i-win-percentage"
+topic = "teams"
+format = "T20I"
+gender = "female"
+difficulty = "easy"
+ask = "What is England Women's win percentage in T20Is?"
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'female' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "england-women", scope = "T20I" }, get = "record.0.win_pct" }
+
+[[case]]
+id = "india-women-v-australia-women-t20is"
+topic = "teams"
+format = "T20I"
+gender = "female"
+difficulty = "medium"
+core = true
+ask = "How many T20Is have India Women won against Australia Women?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-women", view = "head_to_head", scope = "T20I", opponent = "australia-women" }, get = "head_to_head.0.won" }
+
+[[case]]
+id = "new-zealand-women-t20i-losses"
+topic = "teams"
+format = "T20I"
+gender = "female"
+difficulty = "easy"
+ask = "How many T20Is have New Zealand Women lost?"
+[[case.expect.facts]]
+label = "lost"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key <> (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "new-zealand-women", scope = "T20I" }, get = "record.0.lost" }
+
+[[case]]
+id = "south-africa-women-latest-t20i"
+topic = "teams"
+format = "T20I"
+gender = "female"
+difficulty = "medium"
+ask = "Who were South Africa Women's opponents in their most recent T20I, and on what date was it played?"
+[[case.expect.facts]]
+label = "opponent"
+kind = "team"
+sql = """
+SELECT CASE a.name WHEN 'South Africa' THEN b.name ELSE a.name END FROM matches m JOIN teams a ON a.team_key = m.team1_key JOIN teams b ON b.team_key = m.team2_key
+WHERE m.format_key = 'T20I' AND (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'female' AND team_type = 'international') IN (m.team1_key, m.team2_key) AND m.has_deliveries = 1
+ORDER BY m.start_date DESC, m.match_key DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "south-africa-women", view = "results", scope = "T20I", limit = 1 }, get = "results.0.opponent" }
+[[case.expect.facts]]
+label = "date"
+kind = "date"
+sql = """
+SELECT m.start_date FROM matches m JOIN teams a ON a.team_key = m.team1_key JOIN teams b ON b.team_key = m.team2_key
+WHERE m.format_key = 'T20I' AND (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'female' AND team_type = 'international') IN (m.team1_key, m.team2_key) AND m.has_deliveries = 1
+ORDER BY m.start_date DESC, m.match_key DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "south-africa-women", view = "results", scope = "T20I", limit = 1 }, get = "results.0.date" }
+
+[[case]]
+id = "england-test-wins-v-india-men"
+topic = "teams"
+format = "TEST"
+gender = "male"
+difficulty = "medium"
+core = true
+note = "The data starts in December 2001."
+ask = "How many men's Tests has England won against India in this site's data?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'TEST'
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "england-men", view = "head_to_head", scope = "TEST", opponent = "india-men" }, get = "head_to_head.0.won" }
+
+[[case]]
+id = "australia-men-test-draws"
+topic = "teams"
+format = "TEST"
+gender = "male"
+difficulty = "easy"
+note = "The data starts in December 2001."
+ask = "How many men's Tests have Australia drawn in this site's data?"
+[[case.expect.facts]]
+label = "drawn"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'TEST'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND result = 'draw'"""
+tool = { name = "team_record", args = { team = "australia-men", scope = "TEST" }, get = "record.0.drawn" }
+
+[[case]]
+id = "india-test-win-percentage-since-2020"
+topic = "teams"
+format = "TEST"
+gender = "male"
+difficulty = "medium"
+note = "Draws count as matches not won."
+ask = "What is India's win percentage in men's Tests since the start of 2020?"
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND format_key = 'TEST'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND start_date >= '2020-01-01'"""
+tool = { name = "team_record", args = { team = "india-men", scope = "TEST", date_from = "2020" }, get = "record.0.win_pct" }
+
+[[case]]
+id = "most-test-wins-men"
+topic = "teams"
+format = "TEST"
+gender = "male"
+difficulty = "hard"
+note = "The data starts in December 2001. Only run_sql can do this in one step."
+ask = "Which men's team has won the most Tests in this site's data, and how many?"
+[[case.expect.facts]]
+label = "team"
+kind = "team"
+sql = """
+SELECT t.name FROM teams t JOIN matches m ON t.team_key IN (m.team1_key, m.team2_key)
+WHERE m.format_key = 'TEST' AND m.gender = 'male' AND m.has_deliveries = 1
+GROUP BY t.team_key ORDER BY SUM(m.result = 'win' AND m.winner_key = t.team_key) DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT team, won FROM v_team_record WHERE format_key = 'TEST' AND gender = 'male' ORDER BY won DESC LIMIT 1" }, get = "rows.0.0" }
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT SUM(m.result = 'win' AND m.winner_key = t.team_key) FROM teams t JOIN matches m ON t.team_key IN (m.team1_key, m.team2_key)
+WHERE m.format_key = 'TEST' AND m.gender = 'male' AND m.has_deliveries = 1
+GROUP BY t.team_key ORDER BY SUM(m.result = 'win' AND m.winner_key = t.team_key) DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT team, won FROM v_team_record WHERE format_key = 'TEST' AND gender = 'male' ORDER BY won DESC LIMIT 1" }, get = "rows.0.1" }
+
+[[case]]
+id = "australia-women-test-record"
+topic = "teams"
+format = "TEST"
+gender = "female"
+difficulty = "medium"
+ask = "In this site's data, how many women's Tests has Australia won, lost and drawn? Give them in that order."
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'TEST'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "australia-women", scope = "TEST" }, get = "record.0.won" }
+[[case.expect.facts]]
+label = "lost"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'TEST'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key <> (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "australia-women", scope = "TEST" }, get = "record.0.lost" }
+[[case.expect.facts]]
+label = "drawn"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'TEST'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key) AND result = 'draw'"""
+tool = { name = "team_record", args = { team = "australia-women", scope = "TEST" }, get = "record.0.drawn" }
+
+[[case]]
+id = "mumbai-v-chennai-ipl-wins"
+topic = "teams"
+format = "LEAGUES"
+gender = "male"
+difficulty = "medium"
+core = true
+ask = "In the IPL, how many times has Mumbai Indians beaten Chennai Super Kings?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
+AND (SELECT team_key FROM teams WHERE name = 'Mumbai Indians' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'Chennai Super Kings' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Mumbai Indians' AND gender = 'male' AND team_type = 'club')"""
+tool = { name = "team_record", args = { team = "mumbai-indians-men", view = "head_to_head", scope = "ipl", opponent = "chennai-super-kings-men" }, get = "head_to_head.0.won" }
+
+[[case]]
+id = "chennai-ipl-win-percentage"
+topic = "teams"
+format = "LEAGUES"
+gender = "male"
+difficulty = "easy"
+ask = "What is Chennai Super Kings' win percentage in the IPL?"
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Chennai Super Kings' AND gender = 'male' AND team_type = 'club')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
+AND (SELECT team_key FROM teams WHERE name = 'Chennai Super Kings' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "chennai-super-kings-men", scope = "ipl" }, get = "record.0.win_pct" }
+
+[[case]]
+id = "perth-scorchers-bbl-wins"
+topic = "teams"
+format = "LEAGUES"
+gender = "male"
+difficulty = "easy"
+ask = "How many matches have Perth Scorchers won in the men's Big Bash League?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'bbl')
+AND (SELECT team_key FROM teams WHERE name = 'Perth Scorchers' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Perth Scorchers' AND gender = 'male' AND team_type = 'club')"""
+tool = { name = "team_record", args = { team = "perth-scorchers-men", scope = "bbl" }, get = "record.0.won" }
+
+[[case]]
+id = "rcb-ipl-2025-wins"
+topic = "teams"
+format = "LEAGUES"
+gender = "male"
+difficulty = "hard"
+note = "The club has two names in the data: Bangalore until 2023, Bengaluru since 2024."
+ask = "How many matches did Royal Challengers Bengaluru win in the 2025 IPL season, the final included?"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches JOIN teams t ON t.team_key = winner_key
+WHERE result = 'win' AND t.name LIKE 'Royal Challengers Beng%' AND t.gender = 'male'
+AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND start_date LIKE '2025%'"""
+tool = { name = "team_record", args = { team = "royal-challengers-bengaluru-men", scope = "ipl", date_from = "2025", date_to = "2025" }, get = "record.0.won" }
+
+[[case]]
+id = "mumbai-women-wpl-win-percentage"
+topic = "teams"
+format = "LEAGUES"
+gender = "female"
+difficulty = "easy"
+ask = "What is Mumbai Indians' win percentage in the Women's Premier League?"
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Mumbai Indians' AND gender = 'female' AND team_type = 'club')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wpl')
+AND (SELECT team_key FROM teams WHERE name = 'Mumbai Indians' AND gender = 'female' AND team_type = 'club') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "mumbai-indians-women", scope = "wpl" }, get = "record.0.win_pct" }
+
+[[case]]
+id = "bangladesh-best-format"
+topic = "teams"
+format = "ALL"
+gender = "male"
+difficulty = "hard"
+core = true
+ask = "In which format do Bangladesh's men have their best win percentage, Tests, ODIs or T20Is, and what is it?"
+[[case.expect.facts]]
+label = "format"
+kind = "text"
+sql = """
+SELECT format_key, format_key || 's' FROM matches
+WHERE has_deliveries = 1 AND format_key IN ('TEST', 'ODI', 'T20I') AND (SELECT team_key FROM teams WHERE name = 'Bangladesh' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+GROUP BY format_key ORDER BY SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Bangladesh' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result') DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "bangladesh-men" }, get = "record[format=ODI].format" }
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Bangladesh' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result') FROM matches
+WHERE has_deliveries = 1 AND format_key IN ('TEST', 'ODI', 'T20I') AND (SELECT team_key FROM teams WHERE name = 'Bangladesh' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+GROUP BY format_key ORDER BY SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Bangladesh' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result') DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "bangladesh-men" }, get = "record[format=ODI].win_pct" }

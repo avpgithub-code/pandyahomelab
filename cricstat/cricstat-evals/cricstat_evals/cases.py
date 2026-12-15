@@ -23,6 +23,15 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class Call(Strict):
+    """The call to the real tools that a visitor's question comes down to. `compare` uses it to
+    check the expected answer, and it shows which questions only run_sql can answer."""
+    name: str
+    args: dict[str, str | int | bool] = {}
+    get: str = ""                        # where the value is in the result; see compare.pick
+    status: Literal["ok", "ambiguous", "not_found", "unsupported"] = "ok"
+
+
 class Fact(Strict):
     """Something the answer has to state. `sql` reads the frozen data: each row is one expected
     value, and any further columns are other accepted spellings of it."""
@@ -33,6 +42,7 @@ class Fact(Strict):
     decimals: int = Field(1, ge=0, le=4)     # the fewest decimals a fraction may be given to
     optional: bool = False               # may be stated, needn't be
     accept: list[str] = []               # more spellings; only for a fact with one value
+    tool: Call | None = None             # gives the same value
 
     @model_validator(mode="after")
     def one_source(self):
@@ -47,6 +57,7 @@ class Expect(Strict):
     ordered: bool = True                 # values must come in the order asked for
     options: list[Fact] = []             # clarify: candidates; at least two must be offered
     forbid: list[str] = []
+    tool: Call | None = None             # refusal: the tools can't answer it either
 
     @field_validator("outcome", mode="before")
     @classmethod
@@ -85,6 +96,8 @@ class Case(Strict):
     id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
     topic: Topic
     difficulty: Literal["easy", "medium", "hard"]
+    format: Literal["TEST", "ODI", "T20I", "LEAGUES", "ALL"] | None = None   # for grouping scores
+    gender: Literal["male", "female", "both"] | None = None
     core: bool = False                   # in the subset that the slow local models run
     note: str | None = None              # for reviewers: why this case, or how to read it
     turns: list[Turn] = Field(min_length=1, max_length=6)
@@ -97,6 +110,11 @@ class Case(Strict):
             data = dict(data)
             data["turns"] = [{"ask": data.pop("ask"), "expect": data.pop("expect", {})}]
         return data
+
+    @property
+    def needs_run_sql(self) -> bool:
+        """No typed tool answers it, only the run_sql fallback. Score these apart."""
+        return any(f.tool and f.tool.name == "run_sql" for t in self.turns for f in t.expect.facts)
 
     @property
     def kind(self) -> str:

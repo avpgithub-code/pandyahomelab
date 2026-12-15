@@ -33,7 +33,7 @@ class Gold(BaseModel):
     options: list[Value] = []
 
 
-def _values(db: sqlite3.Connection, fact: Fact) -> list[Value]:
+def values(db: sqlite3.Connection, fact: Fact) -> list[Value]:
     if fact.sql is None:
         rows = [(float(fact.value) if fact.kind == "number" else fact.value,)]
     else:
@@ -55,8 +55,8 @@ def _values(db: sqlite3.Connection, fact: Fact) -> list[Value]:
 
 
 def resolve(db: sqlite3.Connection, expect: Expect) -> Gold:
-    gold = Gold(values=[v for f in expect.facts for v in _values(db, f)],
-                options=[v for f in expect.options for v in _values(db, f)])
+    gold = Gold(values=[v for f in expect.facts for v in values(db, f)],
+                options=[v for f in expect.options for v in values(db, f)])
     if expect.options and len(gold.options) < 2:
         raise GoldError("a clarifying question needs at least two candidates")
     return gold

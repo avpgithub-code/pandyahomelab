@@ -1,10 +1,10 @@
-"""python -m cricstat_evals snapshot|verify|check"""
+"""python -m cricstat_evals snapshot|verify|check|compare"""
 import argparse
 import sys
 from collections import Counter
 from pathlib import Path
 
-from cricstat_evals import gold, snapshot
+from cricstat_evals import compare, gold, snapshot
 from cricstat_evals.cases import CASES, load
 
 
@@ -19,12 +19,21 @@ def main(argv=None) -> int:
     s = sub.add_parser("check", help="load the questions and show their expected answers")
     s.add_argument("snapshot", type=Path)
     s.add_argument("--cases", type=Path, default=CASES)
+    s = sub.add_parser("compare", help="check the expected answers against the real tools")
+    s.add_argument("snapshot", type=Path)
+    s.add_argument("--cases", type=Path, default=CASES)
     a = p.parse_args(argv)
     try:
         if a.cmd == "snapshot":
             print(snapshot.create(a.source, a.parent))
         elif a.cmd == "verify":
             print("%(name)s: unchanged" % snapshot.verify(a.snapshot))
+        elif a.cmd == "compare":
+            agreed, different, unchecked = compare.compare(load(a.cases), a.snapshot)
+            print("\n".join(different))
+            print("%d agree, %d differ, %d without a tool call: %s" % (
+                agreed, len(different), len(unchecked), ", ".join(unchecked) or "-"))
+            return 1 if different else 0
         else:
             cases = load(a.cases)
             for c_id, turns in gold.resolve_all(cases, a.snapshot).items():

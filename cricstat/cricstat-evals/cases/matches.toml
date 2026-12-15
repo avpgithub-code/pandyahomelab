@@ -1,0 +1,372 @@
+# One match: who won, by how much, and who stood out.
+
+[[case]]
+id = "wc-2023-final-winner"
+topic = "matches"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who won the men's World Cup final on 19 November 2023, and by how many wickets?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1384439'"""
+tool = { name = "match_summary", args = { match_id = "1384439" }, get = "winner" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = "SELECT win_by_wickets FROM matches WHERE match_id = '1384439'"
+tool = { name = "match_summary", args = { match_id = "1384439" }, get = "result" }
+
+[[case]]
+id = "wc-2019-final"
+topic = "matches"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+core = true
+note = "The match and the super over were both tied; England won on boundaries."
+ask = "Who won the men's World Cup final at Lord's on 14 July 2019, and was the match itself a win or a tie?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1144530'"""
+tool = { name = "match_summary", args = { match_id = "1144530" }, get = "winner" }
+[[case.expect.facts]]
+label = "how"
+kind = "text"
+sql = """
+SELECT result, 'after a tie', 'after tie', 'tied', 'a tie' FROM matches WHERE match_id = '1144530'"""
+tool = { name = "match_summary", args = { match_id = "1144530" }, get = "result" }
+
+[[case]]
+id = "wc-2011-final-player-of-the-match"
+topic = "matches"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+ask = "Who was player of the match in the men's World Cup final on 2 April 2011?"
+[[case.expect.facts]]
+label = "player of the match"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM player_of_match JOIN matches USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key) WHERE match_id = '433606'"""
+tool = { name = "match_summary", args = { match_id = "433606" }, get = "player_of_match[].name" }
+
+[[case]]
+id = "wc-2003-final-margin"
+topic = "matches"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who won the men's World Cup final on 23 March 2003, and by how many runs?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '65286'"""
+tool = { name = "match_summary", args = { match_id = "65286" }, get = "winner" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = "SELECT win_by_runs FROM matches WHERE match_id = '65286'"
+tool = { name = "match_summary", args = { match_id = "65286" }, get = "result" }
+
+[[case]]
+id = "champions-trophy-2025-final-top-scorer"
+topic = "matches"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+ask = "Who was India's top scorer in the Champions Trophy final on 9 March 2025, and how many runs did he make?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1466428' AND i.innings_no = 2 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1466428" }, get = "innings.1.top_batters.0.name" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT i.runs FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1466428' AND i.innings_no = 2 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1466428" }, get = "innings.1.top_batters.0.runs" }
+
+[[case]]
+id = "india-v-sri-lanka-december-2026-total"
+topic = "matches"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "How many runs did India's men make in their ODI against Sri Lanka on 13 December 2026?"
+[[case.expect.facts]]
+label = "total"
+kind = "number"
+sql = """
+SELECT SUM(runs_total) FROM deliveries JOIN matches USING (match_key) WHERE match_id = '1529235' AND innings_no = 1"""
+tool = { name = "match_summary", args = { match_id = "1529235" }, get = "innings.0.score" }
+
+[[case]]
+id = "women-wc-2025-final-player-of-the-match"
+topic = "matches"
+format = "ODI"
+gender = "female"
+difficulty = "hard"
+core = true
+ask = "Who was player of the match in the Women's World Cup final on 2 November 2025?"
+[[case.expect.facts]]
+label = "player of the match"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM player_of_match JOIN matches USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key) WHERE match_id = '1490443'"""
+tool = { name = "match_summary", args = { match_id = "1490443" }, get = "player_of_match[].name" }
+
+[[case]]
+id = "women-wc-2017-final"
+topic = "matches"
+format = "ODI"
+gender = "female"
+difficulty = "medium"
+ask = "Which team won the Women's World Cup final on 23 July 2017, and by how many runs?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1085975'"""
+tool = { name = "match_summary", args = { match_id = "1085975" }, get = "winner" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = "SELECT win_by_runs FROM matches WHERE match_id = '1085975'"
+tool = { name = "match_summary", args = { match_id = "1085975" }, get = "result" }
+
+[[case]]
+id = "t20-wc-2024-final-player-of-the-match"
+topic = "matches"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+ask = "Who was named player of the match in the men's T20 World Cup final on 29 June 2024?"
+[[case.expect.facts]]
+label = "player of the match"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM player_of_match JOIN matches USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key) WHERE match_id = '1415755'"""
+tool = { name = "match_summary", args = { match_id = "1415755" }, get = "player_of_match[].name" }
+
+[[case]]
+id = "t20-wc-2026-final"
+topic = "matches"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+ask = "Who won the men's T20 World Cup final on 8 March 2026, and by how many runs?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1512773'"""
+tool = { name = "match_summary", args = { match_id = "1512773" }, get = "winner" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = "SELECT win_by_runs FROM matches WHERE match_id = '1512773'"
+tool = { name = "match_summary", args = { match_id = "1512773" }, get = "result" }
+
+[[case]]
+id = "t20-wc-2016-final-toss"
+topic = "matches"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+ask = "Who won the toss in the men's World T20 final on 3 April 2016, and did they choose to bat or field?"
+[[case.expect.facts]]
+label = "toss winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.toss_winner_key WHERE m.match_id = '951373'"""
+tool = { name = "match_summary", args = { match_id = "951373" }, get = "toss" }
+[[case.expect.facts]]
+label = "choice"
+kind = "text"
+sql = """
+SELECT toss_decision, CASE toss_decision WHEN 'field' THEN 'bowl' ELSE 'bat first' END, toss_decision || ' first', toss_decision || 'ed', toss_decision || 'ing' FROM matches WHERE match_id = '951373'"""
+tool = { name = "match_summary", args = { match_id = "951373" }, get = "toss" }
+
+[[case]]
+id = "women-t20-wc-2020-final"
+topic = "matches"
+format = "T20I"
+gender = "female"
+difficulty = "medium"
+ask = "Who won the Women's T20 World Cup final on 8 March 2020, and by how many runs?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1173070'"""
+tool = { name = "match_summary", args = { match_id = "1173070" }, get = "winner" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = "SELECT win_by_runs FROM matches WHERE match_id = '1173070'"
+tool = { name = "match_summary", args = { match_id = "1173070" }, get = "result" }
+
+[[case]]
+id = "women-t20-wc-2026-final-top-scorer"
+topic = "matches"
+format = "T20I"
+gender = "female"
+difficulty = "hard"
+core = true
+ask = "Who top-scored for Australia in the Women's T20 World Cup final on 5 July 2026, and with how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1490709' AND i.innings_no = 2 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1490709" }, get = "innings.1.top_batters.0.name" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT i.runs FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1490709' AND i.innings_no = 2 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1490709" }, get = "innings.1.top_batters.0.runs" }
+
+[[case]]
+id = "wtc-2025-final-player-of-the-match"
+topic = "matches"
+format = "TEST"
+gender = "male"
+difficulty = "hard"
+ask = "Who was player of the match in the World Test Championship final that began on 11 June 2025?"
+[[case.expect.facts]]
+label = "player of the match"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM player_of_match JOIN matches USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key) WHERE match_id = '1449769'"""
+tool = { name = "match_summary", args = { match_id = "1449769" }, get = "player_of_match[].name" }
+
+[[case]]
+id = "wtc-2021-final"
+topic = "matches"
+format = "TEST"
+gender = "male"
+difficulty = "medium"
+ask = "Who won the World Test Championship final that started on 18 June 2021, and by how many wickets?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1249875'"""
+tool = { name = "match_summary", args = { match_id = "1249875" }, get = "winner" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = "SELECT win_by_wickets FROM matches WHERE match_id = '1249875'"
+tool = { name = "match_summary", args = { match_id = "1249875" }, get = "result" }
+
+[[case]]
+id = "wtc-2023-final-first-innings-top-scorer"
+topic = "matches"
+format = "TEST"
+gender = "male"
+difficulty = "hard"
+core = true
+ask = "Who made the most runs in Australia's first innings of the World Test Championship final that began on 7 June 2023, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1358412' AND i.innings_no = 1 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1358412" }, get = "innings.0.top_batters.0.name" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT i.runs FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1358412' AND i.innings_no = 1 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1358412" }, get = "innings.0.top_batters.0.runs" }
+
+[[case]]
+id = "women-test-south-africa-australia-2024"
+topic = "matches"
+format = "TEST"
+gender = "female"
+difficulty = "hard"
+ask = "Australia Women beat South Africa Women by an innings in the Test that began on 15 February 2024. By an innings and how many runs?"
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = "SELECT win_by_runs FROM matches WHERE match_id = '1375875'"
+tool = { name = "match_summary", args = { match_id = "1375875" }, get = "result" }
+
+[[case]]
+id = "ipl-2024-final"
+topic = "matches"
+format = "LEAGUES"
+gender = "male"
+difficulty = "medium"
+ask = "Who won the IPL final on 26 May 2024, and by how many wickets?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1426312'"""
+tool = { name = "match_summary", args = { match_id = "1426312" }, get = "winner" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = "SELECT win_by_wickets FROM matches WHERE match_id = '1426312'"
+tool = { name = "match_summary", args = { match_id = "1426312" }, get = "result" }
+
+[[case]]
+id = "bbl-2022-final"
+topic = "matches"
+format = "LEAGUES"
+gender = "male"
+difficulty = "medium"
+ask = "Who won the men's Big Bash League final on 28 January 2022, and by how many runs?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1269698'"""
+tool = { name = "match_summary", args = { match_id = "1269698" }, get = "winner" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = "SELECT win_by_runs FROM matches WHERE match_id = '1269698'"
+tool = { name = "match_summary", args = { match_id = "1269698" }, get = "result" }
+
+[[case]]
+id = "wpl-2026-final"
+topic = "matches"
+format = "LEAGUES"
+gender = "female"
+difficulty = "medium"
+note = "The team, not the men's side of the same club."
+ask = "Which team won the Women's Premier League final on 5 February 2026?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1513703'"""
+tool = { name = "match_summary", args = { match_id = "1513703" }, get = "winner" }
