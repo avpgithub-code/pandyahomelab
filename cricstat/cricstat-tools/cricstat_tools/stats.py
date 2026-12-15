@@ -1,5 +1,6 @@
 """Players, leaderboards, teams and matches. The API's answers run to 26 KB, so each tool keeps what
 a visitor would ask about. Ratios are cut to 2 decimals, not rounded, as on the site (F4 R23)."""
+import math
 from decimal import ROUND_DOWN, Decimal
 from typing import Any, Dict, List, Optional
 
@@ -23,7 +24,9 @@ RESULT_COUNTS = ("matches", "won", "lost", "tied", "drawn", "no_result", "win_pc
 
 def cut(v: Optional[float]) -> Optional[float]:
     """6.5577 → 6.55. Through Decimal, because 8.29 * 100 is 828.99… in floating point."""
-    return None if v is None else float(Decimal(repr(v)).quantize(Decimal("0.01"), ROUND_DOWN))
+    if v is None or abs(v) >= 1e15:              # too big to have decimals; infinity too
+        return v if v is None or math.isfinite(v) else None
+    return float(Decimal(repr(v)).quantize(Decimal("0.01"), ROUND_DOWN))
 
 
 def tidy(row: Dict[str, Any], keys: Optional[tuple] = None) -> Dict[str, Any]:

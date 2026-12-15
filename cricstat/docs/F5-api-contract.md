@@ -246,7 +246,7 @@ Updated 2026-12-15 (PHL-19). **API** says whether the endpoints behind a tool ex
 | `team_rating(team?, history?)` | `/v1/ratings`, `/v1/ratings/{team_slug}/history` | Built | "Why is India rated so highly?" Men's ODI only. History is the most recent points |
 | `predictor_info()` | `/v1/models/predictor/backtest` | Built | "How accurate is it?" Headline scores and disclosures only |
 | `fixtures(team?, limit?)` | `/v1/forecasts/wc-2027/fixtures` | Built | "When do they play at the World Cup?" World Cup matches only. Leaves out venue photos and history |
-| `run_sql(query)` (fallback) | **Internal only:** a read-only connection to the semantic views, SELECT-only (parsed), LIMIT-wrapped, time-limited | PHL-25 | Never exposed through the public API |
+| `run_sql(query)` (fallback) | **Internal only:** a read-only connection to the semantic views, SELECT-only (parsed), at most 50 rows, limited in time and memory | Built (PHL-25) | Not in the tool list: the agent adds it. Never in the public API or MCP. Totals only, no dates |
 
 The **MCP server** (P6) exposes the same tools, except `run_sql`, by calling the same endpoints. The **eval harness**
 (P3) and the **golden-set check** (F4 §3) also call the API, so they test exactly what visitors see.

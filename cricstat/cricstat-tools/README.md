@@ -40,6 +40,22 @@ ratings and says which tools know them.
 as the next candidate. "Kohli" gives Virat Kohli (842 matches against 41); "Curran" asks. Other players the name could
 mean come back as `alternatives`. Short forms such as "USA" or "RCB" are not recognized yet.
 
+**`run_sql(query)` is separate and off by default.** It answers questions no other tool covers with one read-only SELECT
+over the six semantic views. It is not in `TOOLS`, and must never be given to the MCP server or the public API. To use it:
+
+```python
+from cricstat_tools.run_sql import run_sql_tool      # needs the extra: pip install "cricstat-tools[sql]"
+tools = TOOLS.plus(run_sql_tool("/cricstat/data/db/cricstat.sqlite"))      # mount that folder read-only
+```
+
+| Layer | What it does |
+|---|---|
+| `sql_check` | Parses the query and refuses anything not on its list of allowed parts, views and functions |
+| Authorizer | SQLite itself allows only the columns those views read, and no other action |
+| Connection | Read-only |
+| Own process | All of this runs in one: 256 MB, 5 seconds, low priority, no file writes, no environment variables; two queries at once |
+| Output | 50 rows, 6 KB |
+
 **Figures match the site:** ratios are cut to two decimals, not rounded (F4 R23). `player_stats` takes no dates, so
 "Kohli's ODI average since 2020" is `unsupported`. No tool finds a match by description: the agent lists a team's results
 for the date, then uses the `match_id`.

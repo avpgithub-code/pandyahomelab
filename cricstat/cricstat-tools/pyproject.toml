@@ -11,6 +11,9 @@ requires-python = ">=3.8"
 authors = [{name = "Archit Pandya", email = "archit@pandyahomelab.com"}]
 dependencies = ["httpx>=0.28,<1", "pydantic>=2.10,<3", "typing-extensions>=4.12"]
 
+[project.optional-dependencies]
+sql = ["sqlglot>=26.33,<27"]             # run_sql only; 26.x is the last line for Python 3.8
+
 [tool.setuptools]
 packages = ["cricstat_tools"]
 
