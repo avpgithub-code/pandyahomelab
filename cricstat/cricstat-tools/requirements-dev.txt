@@ -1,0 +1,2 @@
+# Tests run the tools against the real cricstat-api (and its fixture DB), so they need its packages too.
+-r ../cricstat-api/requirements-dev.txt

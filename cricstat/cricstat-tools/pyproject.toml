@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cricstat-tools"
+version = "0.1.0"
+description = "Typed tools over cricstat-api for the Ask the Analyst agent, MCP server and evals (F5 §6)"
+readme = "README.md"
+requires-python = ">=3.8"
+authors = [{name = "Archit Pandya", email = "archit@pandyahomelab.com"}]
+dependencies = ["httpx>=0.28,<1", "pydantic>=2.10,<3", "typing-extensions>=4.12"]
+
+[tool.setuptools]
+packages = ["cricstat_tools"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py38"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# UP: keep 3.8-compatible typing (typing.List etc.) and %-formatting as written.
+ignore = ["UP006", "UP007", "UP031", "UP035", "UP045"]

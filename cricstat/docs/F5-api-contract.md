@@ -219,7 +219,7 @@ Updated 2026-12-15 (PHL-19). **API** says whether the endpoints behind a tool ex
 
 | Tool | Calls | API | Notes |
 |---|---|---|---|
-| `resolve_player(name, context?)` | `/v1/search?type=player` | Built | Ambiguous → candidates, which the agent sends as a `clarify` event |
+| `resolve_player(name, gender?, team?)` | `/v1/search?type=player` | Built | Ambiguous → candidates, which the agent sends as a `clarify` event |
 | `resolve_team(name, gender?)` | `/v1/search?type=team` | Built | Same |
 | `player_stats(player_id, view, scope)` | `/v1/players/{id}/career`, `/years`, `/phases`, `/splits` | Built | `view` picks one endpoint. These take no date, opponent or venue filter |
 | `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling` | Partly (PHL-22) | Runs and wickets only until then |
@@ -237,7 +237,7 @@ The **MCP server** (P6) exposes the same tools, except `run_sql`, by calling the
 Head to Head (player v player) tools are added after that feature ships (PR #2).
 
 ### 6.1 Tool rules
-- **Plain Python.** Tools import no agent framework; LangGraph, the MCP server and the eval harness wrap them.
+- **Plain Python**, in `cricstat/cricstat-tools/` (PHL-20). Tools import no agent framework; LangGraph, the MCP server and the eval harness wrap them.
 - **Ids, not names.** Only the two resolvers accept a name. Every other tool takes a `player_id`, team slug or `match_id`.
 - **Typed inputs.** Arguments are checked before any request. An unsupported filter or combination is an error,
   never dropped.
