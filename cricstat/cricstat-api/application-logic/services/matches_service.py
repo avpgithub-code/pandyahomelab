@@ -1,4 +1,5 @@
-"""Match list with scores and leaderboards (F5 §3). Ratios from metrics.py (F4 R17)."""
+"""Match list with scores, one match's scorecard, and leaderboards (F5 §3). Ratios from
+metrics.py (F4 R17)."""
 from typing import Dict, List, Optional, Tuple
 
 from application_logic.services import metrics
@@ -13,17 +14,23 @@ PHASES = ("powerplay", "middle", "death")
 MULTI_DAY_MIN_BALLS = 2000        # Test bowling records usually ask for this many, not 100 overs
 
 
+TOP_PLAYERS = 3                   # batters and bowlers shown per innings of a scorecard
+
+
+def overs(balls: int, balls_per_over: int) -> str:
+    """"50", "37.1": overs in that match's balls per over."""
+    whole, rest = divmod(balls, balls_per_over)
+    return "%d.%d" % (whole, rest) if rest else "%d" % whole
+
+
 def score_line(inn: dict) -> str:
     """"287/6 (50 ov)", "350/8d", "142" (all out); overs in that match's balls per over."""
-    bpo = inn.get("balls_per_over") or 6
     s = str(inn["runs"])
     if inn["wickets"] < 10 or inn["declared"]:
         s += "/%d" % inn["wickets"]
     if inn["declared"]:
         s += "d"
-    balls = inn["legal_balls"] or 0
-    s += " (%d.%d ov)" % (balls // bpo, balls % bpo) if balls % bpo else " (%d ov)" % (balls // bpo)
-    return s
+    return s + " (%s ov)" % overs(inn["legal_balls"] or 0, inn.get("balls_per_over") or 6)
 
 
 def with_scores(db: ServingDB, rows: List[dict]) -> List[dict]:
@@ -73,6 +80,74 @@ def list_matches(db: ServingDB, scope: Optional[str], g: Optional[str], team: Op
     limit, offset = page(limit, offset)
     rows = matches_repo.matches(db, scope, g, team_key, d_from, d_to, limit + 1, offset)
     return with_scores(db, rows[:limit]), {}, len(rows) > limit
+
+
+def scorecard(db: ServingDB, match_id: str) -> Tuple[dict, dict]:
+    """One match: the match list's row, plus toss, player of the match and each innings with its
+    best batters and bowlers. Super overs decide ties and count towards no one's figures, so they
+    are kept apart from the innings."""
+    m = matches_repo.match(db, match_id)
+    if m is None:
+        raise NotFound("no match with id %r" % match_id)
+    card = matches_repo.scorecard(db, m["match_key"])
+    slugs = team_slugs(db)
+    bpo = m["balls_per_over"]
+
+    def team(key: Optional[int]) -> Optional[dict]:
+        slug = slugs.slug(key) if key else None
+        return {"name": (slugs.get(slug) or {}).get("name"), "slug": slug} if slug else None
+
+    def best(kind: str, innings_no: int) -> List[dict]:
+        return [r for r in card[kind] if r["innings_no"] == innings_no][:TOP_PLAYERS]
+
+    tops = {(kind, i["innings_no"]): best(kind, i["innings_no"])
+            for i in card["innings"] for kind in ("batting", "bowling")}
+    ids = {r["player_id"] for rows in list(tops.values()) + [card["player_of_match"]]
+           for r in rows}
+    extra = display(db, sorted(ids)) if ids else {}
+
+    def player(r: dict) -> dict:
+        return {"player_id": r["player_id"], "name": r["name"],
+                "slug": player_slug(r["name"], r["player_id"]), **extra.get(r["player_id"], {})}
+
+    def batter(r: dict) -> dict:
+        return dict(player(r), runs=r["runs"], balls_faced=r["balls_faced"], fours=r["fours"],
+                    sixes=r["sixes"], not_out=not r["is_out"], dismissal=r["dismissal_kind"],
+                    strike_rate=metrics.strike_rate(r["runs"], r["balls_faced"]))
+
+    def bowler(r: dict) -> dict:
+        return dict(player(r), wickets=r["wickets"], runs_conceded=r["runs_conceded"],
+                    legal_balls=r["legal_balls"], overs=overs(r["legal_balls"], bpo),
+                    maidens=r["maidens"], dots=r["dots"],
+                    economy=metrics.economy(r["runs_conceded"], r["legal_balls"]))
+
+    def innings(i: dict) -> dict:
+        target = None
+        if i["target_runs"] is not None:
+            target = {"runs": i["target_runs"], "overs": i["target_overs"]}
+        return {"innings_no": i["innings_no"], "batting_team": team(i["batting_team_key"]),
+                "bowling_team": team(i["bowling_team_key"]),
+                "score": score_line(dict(i, balls_per_over=bpo)), "runs": i["runs"],
+                "wickets": i["wickets"], "legal_balls": i["legal_balls"],
+                "overs": overs(i["legal_balls"], bpo), "declared": bool(i["declared"]),
+                "forfeited": bool(i["forfeited"]), "target": target,
+                "top_batters": [batter(r) for r in tops["batting", i["innings_no"]]],
+                "top_bowlers": [bowler(r) for r in tops["bowling", i["innings_no"]]]}
+
+    toss = team(m["toss_winner_key"])
+    data = with_scores(db, [m])[0]
+    data.update({
+        "season": m["season"], "stage": m["event_stage"], "group": m["event_group"],
+        "match_number": m["event_match_number"], "overs_limit": m["overs_limit"],
+        "balls_per_over": bpo,
+        "toss": {"winner": toss, "decision": m["toss_decision"]} if toss else None,
+        "player_of_match": [player(r) for r in card["player_of_match"]],
+        "innings": [innings(i) for i in card["innings"] if not i["is_super_over"]],
+        "super_overs": [innings(i) for i in card["innings"] if i["is_super_over"]]})
+    return data, {
+        "strike_rate": metrics.DEFINITIONS["strike_rate"],
+        "economy": "Economy = runs conceded × 6 ÷ legal balls, in that innings; byes, leg-byes and"
+                   " penalty runs are not charged to the bowler."}
 
 
 def _minimums(kind: str, metric: str, min_innings: Optional[int], min_balls: Optional[int],

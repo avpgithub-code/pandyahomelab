@@ -278,6 +278,10 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
                                                         date_to, limit, offset)
         return envelope(request, data, defs, more)
 
+    @app.get("/v1/matches/{match_id}")
+    def match(request: Request, match_id: str):
+        return envelope(request, *matches_service.scorecard(db, match_id))
+
     @app.get("/v1/leaderboards/{kind}")
     def leaderboard(request: Request, kind: str, metric: Optional[str] = None,
                     scope: Optional[str] = None, gender: Optional[str] = None,
