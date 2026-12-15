@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from typing import Optional
 from urllib.parse import urlencode
 
-from fastapi import FastAPI, Query, Request
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -31,7 +31,7 @@ from db_logic.repository.db import QueryTimeout, ServingDB
 from db_logic.repository.forecast_db import ForecastDB
 from presentation_logic.api import pages
 from shared.config import ATTRIBUTION, COVERAGE, Config
-from shared.exceptions import ApiError, NoData, NotFound
+from shared.exceptions import ApiError, BadFilter, NoData, NotFound
 from shared.logger import get_logger, setup_logging
 
 log = get_logger("http")
@@ -56,6 +56,20 @@ class HeadAsGet:
         await self.app(dict(scope, method="GET"), receive, headers_only)
 
 
+def known_filters_only(request: Request) -> None:
+    """F5 §2: a filter the endpoint doesn't have is an error. Ignoring it would return an answer to
+    a different question. Public stats endpoints only: page URLs (/pages/...) get tracking
+    parameters from links, and those must keep working."""
+    path = request.url.path
+    if not path.startswith("/v1/") or path.startswith("/v1/admin/"):
+        return
+    known = {p.alias for p in request.scope["route"].dependant.query_params}
+    unknown = sorted(set(request.query_params) - known)
+    if unknown:
+        raise BadFilter("unsupported filter %s; this endpoint takes %s" % (
+            ", ".join(unknown), ", ".join(sorted(known)) or "no filters"))
+
+
 def create_app(cfg: Optional[Config] = None) -> FastAPI:
     cfg = cfg or Config()
     setup_logging(cfg.LOG_LEVEL)
@@ -74,6 +88,7 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
     # the schema itself is served, and a self-hosted docs page comes with the web pages.
     app = FastAPI(title="cricstat API", version="1.0.0", docs_url=None, redoc_url=None,
                   openapi_url="/openapi.json", lifespan=lifespan,
+                  dependencies=[Depends(known_filters_only)],
                   description="Cricket statistics from Cricsheet ball-by-ball data. " + ATTRIBUTION)
     app.state.db, app.state.fdb, app.state.cfg = db, fdb, cfg
     app.add_middleware(HeadAsGet)
@@ -83,7 +98,7 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
 
     def envelope(request: Request, data, metrics: dict, more: bool = False,
                  extra_filters: Optional[dict] = None, etag_extra: Optional[str] = None,
-                 coverage: str = COVERAGE) -> Response:
+                 coverage: str = COVERAGE, extra_meta: Optional[dict] = None) -> Response:
         b = build()
         # Forecast responses change with the forecast id as well as the build.
         etag = '"%s%s"' % (b.get("build_id"), "-" + etag_extra if etag_extra else "")
@@ -91,10 +106,11 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
                    % (cfg.CACHE_MAX_AGE, cfg.CACHE_SWR)}
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers=headers)
-        params = dict(request.query_params)
+        params = {k: v for k, v in request.query_params.items() if v}    # blank = not applied
         meta = {"data_as_of": b.get("data_as_of"), "build_id": b.get("build_id"),
                 "filters": dict(params, **(extra_filters or {})), "metrics": metrics,
                 "coverage": coverage, "attribution": ATTRIBUTION}
+        meta.update(extra_meta or {})
         if more:
             limit = int(params.get("limit") or 20)
             params["offset"] = str(int(params.get("offset") or 0) + limit)
@@ -267,12 +283,19 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
                     scope: Optional[str] = None, gender: Optional[str] = None,
                     date_from: Optional[str] = Query(None, alias="from"),
                     date_to: Optional[str] = Query(None, alias="to"),
-                    limit: Optional[int] = None):
+                    phase: Optional[str] = None,
+                    min_innings: Optional[int] = Query(None, ge=1),
+                    min_balls: Optional[int] = Query(None, ge=1),
+                    min_wickets: Optional[int] = Query(None, ge=1),
+                    sort: Optional[str] = None, limit: Optional[int] = None):
         if kind not in ("batting", "bowling"):
             raise NotFound("leaderboards are batting or bowling")
         metric = metric or ("runs" if kind == "batting" else "wickets")
-        return envelope(request, *matches_service.leaderboard(db, kind, metric, scope, gender,
-                                                              date_from, date_to, limit))
+        data, defs, qualification = matches_service.leaderboard(
+            db, kind, metric, scope, gender, date_from, date_to, limit, phase, min_innings,
+            min_balls, min_wickets, sort)
+        return envelope(request, data, defs, extra_filters={"metric": metric},
+                        extra_meta={"qualification": qualification})
 
     # ── ODI World Cup 2027 predictor (P1.5; data written by cricstat-models) ──
     PREDICTOR_COVERAGE = (COVERAGE + "; for the predictor, Afghanistan's ODI results come from a "

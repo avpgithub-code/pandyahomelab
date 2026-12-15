@@ -1,5 +1,5 @@
-"""Match list with scores and simple leaderboards (F5 §3). Ratios from metrics.py (F4 R17)."""
-from typing import List, Optional, Tuple
+"""Match list with scores and leaderboards (F5 §3). Ratios from metrics.py (F4 R17)."""
+from typing import Dict, List, Optional, Tuple
 
 from application_logic.services import metrics
 from application_logic.services.common import dates, gender, page, team_slugs
@@ -7,9 +7,10 @@ from application_logic.services.players_service import display
 from application_logic.services.slugs import player_slug
 from db_logic.repository import matches_repo
 from db_logic.repository.db import ServingDB
-from shared.exceptions import BadFilter, NotFound
+from shared.exceptions import BadFilter, Incompatible, NotFound
 
-LEADER_METRICS = {"batting": ("runs",), "bowling": ("wickets",)}
+PHASES = ("powerplay", "middle", "death")
+MULTI_DAY_MIN_BALLS = 2000        # Test bowling records usually ask for this many, not 100 overs
 
 
 def score_line(inn: dict) -> str:
@@ -74,31 +75,76 @@ def list_matches(db: ServingDB, scope: Optional[str], g: Optional[str], team: Op
     return with_scores(db, rows[:limit]), {}, len(rows) > limit
 
 
+def _minimums(kind: str, metric: str, min_innings: Optional[int], min_balls: Optional[int],
+              min_wickets: Optional[int]) -> Dict[str, int]:
+    if min_wickets is not None and kind == "batting":
+        raise BadFilter("min_wickets is for bowling leaderboards")
+    given = {"innings": min_innings, "wickets": min_wickets,
+             "balls_faced" if kind == "batting" else "legal_balls": min_balls}
+    return {k: v for k, v in given.items() if v is not None}
+
+
+def _check_phase(db: ServingDB, metric: str, scope: Optional[str], phase: str) -> None:
+    if phase not in PHASES:
+        raise BadFilter("phase is %s" % ", ".join(PHASES))
+    if scope is None or scope in ("ALL", "LEAGUES") or db.scopes().family(scope) == "multi_day":
+        raise Incompatible("phase needs a scope with one limited-overs format or league (e.g. "
+                           "T20I, ODI, ipl); %s mixes or has no phases" % (scope or "no scope"))
+    if metric in ("hundreds", "sixes", "dots"):
+        raise Incompatible("%s are not recorded by phase" % metric)
+
+
 def leaderboard(db: ServingDB, kind: str, metric: str, scope: Optional[str], g: Optional[str],
-                date_from: Optional[str], date_to: Optional[str], limit: Optional[int]
-                ) -> Tuple[List[dict], dict]:
-    if metric not in LEADER_METRICS[kind]:
-        raise BadFilter("metric for %s is %s for now" % (kind, " or ".join(LEADER_METRICS[kind])))
+                date_from: Optional[str], date_to: Optional[str], limit: Optional[int],
+                phase: Optional[str] = None, min_innings: Optional[int] = None,
+                min_balls: Optional[int] = None, min_wickets: Optional[int] = None,
+                sort: Optional[str] = None) -> Tuple[List[dict], dict, dict]:
+    """(rows, metric definitions, qualification): the qualification is what a player needed to be
+    listed, whether the caller asked for it or the API applied its own minimum."""
+    boards = matches_repo.BOARDS[kind]
+    if metric not in boards:
+        raise BadFilter("metric for %s is one of %s" % (kind, ", ".join(boards)))
+    if sort not in (None, "asc", "desc"):
+        raise BadFilter("sort is asc or desc")
     scope = db.scopes().check(scope) if scope else None
+    if phase:
+        _check_phase(db, metric, scope, phase)
+    minimums = _minimums(kind, metric, min_innings, min_balls, min_wickets)
     g = gender(g)
     d_from, d_to = dates(date_from, date_to)
     limit, _ = page(limit if limit is not None else 10, 0)
+    board = boards[metric]
+    floor = board.floor
+    if kind == "bowling" and scope and db.scopes().family(scope) == "multi_day":
+        floor = MULTI_DAY_MIN_BALLS
+    rows = matches_repo.leaders(db, kind, metric, scope, g, d_from, d_to, phase, minimums, floor,
+                                sort or board.best_first, limit)
     out = []
-    for r in matches_repo.leaders(db, kind, scope, g, d_from, d_to, limit):
+    for r in rows:
         row = {"player_id": r["player_id"], "name": r["name"], "team": r["team"],
                "slug": player_slug(r["name"], r["player_id"]), "matches": r["matches"],
                "innings": r["innings"]}
         if kind == "batting":
-            row.update(runs=r["runs"], best=r["best"],
+            row.update(runs=r["runs"], best=r["best"], balls_faced=r["balls_faced"],
                        average=metrics.batting_average(r["runs"], r["outs"]),
-                       strike_rate=metrics.strike_rate(r["runs"], r["balls_faced"]))
+                       strike_rate=metrics.strike_rate(r["runs"], r["balls_faced"]),
+                       hundreds=r["hundreds"], sixes=r["sixes"])
         else:
-            row.update(wickets=r["wickets"],
+            row.update(wickets=r["wickets"], legal_balls=r["legal_balls"],
                        average=metrics.bowling_average(r["runs_conceded"], r["wickets"]),
-                       economy=metrics.economy(r["runs_conceded"], r["legal_balls"]))
+                       economy=metrics.economy(r["runs_conceded"], r["legal_balls"]),
+                       strike_rate=metrics.bowling_strike_rate(r["legal_balls"], r["wickets"]),
+                       dots=r["dots"])
         out.append(row)
     names = display(db, [r["player_id"] for r in out])
     for row in out:
         row.update(names.get(row["player_id"], {"full_name": row["name"], "photo_url": None}))
-    keys = ("average", "strike_rate") if kind == "batting" else ("bowling_average", "economy")
-    return out, {k: metrics.DEFINITIONS[k] for k in keys}
+    applied = dict(minimums)
+    if board.volume and not minimums:
+        applied[board.volume] = rows[0]["floor"] if rows else floor
+    qualification = {"min_" + {"balls_faced": "balls", "legal_balls": "balls"}.get(k, k): v
+                     for k, v in applied.items()}
+    qualification["default"] = bool(applied) and not minimums
+    keys = (("average", "strike_rate") if kind == "batting"
+            else ("bowling_average", "economy", "bowling_strike_rate"))
+    return out, {k: metrics.DEFINITIONS[k] for k in keys}, qualification
