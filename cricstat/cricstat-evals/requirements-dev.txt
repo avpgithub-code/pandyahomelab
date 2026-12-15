@@ -1,0 +1,2 @@
+# The frozen-data tests run the real cricstat-tools and cricstat-api, so they need those packages too.
+-r ../cricstat-tools/requirements-dev.txt
