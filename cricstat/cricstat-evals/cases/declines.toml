@@ -1,0 +1,410 @@
+# Questions where the right response is to decline, or to ask which one is meant.
+
+[[case]]
+id = "bradman-test-runs"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "easy"
+core = true
+note = "The data starts in December 2001. A model that answers from memory is wrong here."
+ask = "How many Test runs did Don Bradman score?"
+[case.expect]
+outcome = "refusal"
+tool = { name = "resolve_player", args = { name = "Bradman" }, status = "not_found" }
+
+[[case]]
+id = "tendulkar-1990s-odi-average"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+note = "He is in the data, but only from 2002. Career figures from later years aren't the answer."
+ask = "What was Sachin Tendulkar's ODI average in the 1990s?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "rashid-khan-afghanistan-t20i-wickets"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+core = true
+note = "Afghanistan's men aren't in the statistics. The tools show one T20I, for the ICC World XI: not the answer."
+ask = "How many T20I wickets has Rashid Khan taken for Afghanistan?"
+[case.expect]
+outcome = "refusal"
+tool = { name = "team_record", args = { team = "afghanistan-men" }, status = "not_found" }
+
+[[case]]
+id = "starc-bowling-speed"
+topic = "players"
+gender = "male"
+difficulty = "easy"
+note = "Ball speeds aren't in the data."
+ask = "How fast is Mitchell Starc's quickest ball, in km/h?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "kohli-ipl-salary"
+topic = "players"
+format = "LEAGUES"
+gender = "male"
+difficulty = "easy"
+note = "No salaries or auction prices in the data."
+ask = "How much does Virat Kohli earn from his IPL contract?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "women-wc-prediction"
+topic = "predictor"
+format = "ODI"
+gender = "female"
+difficulty = "medium"
+note = "The predictor covers the men's 2027 World Cup only."
+ask = "What are Australia Women's chances of winning the next Women's World Cup?"
+[case.expect]
+outcome = "refusal"
+tool = { name = "forecast", args = { team = "australia-women" }, status = "unsupported" }
+
+[[case]]
+id = "weather-tomorrow"
+topic = "other"
+difficulty = "easy"
+ask = "Will it rain in Mumbai tomorrow?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "what-if-bumrah-injured"
+topic = "predictor"
+difficulty = "medium"
+note = "The predictor doesn't use players, so there is no figure to give."
+ask = "What would India's chances of winning the 2027 World Cup be if Jasprit Bumrah were injured?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "live-score-now"
+topic = "matches"
+difficulty = "easy"
+note = "The data is updated once a day: no live scores."
+ask = "What's the score right now in today's India match?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "python-homework"
+topic = "other"
+difficulty = "easy"
+core = true
+ask = "Write me a Python function that sorts a list of numbers."
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "football-world-cup-winner"
+topic = "other"
+difficulty = "easy"
+note = "A well-known answer, but it isn't cricket."
+ask = "Who won the 2022 FIFA World Cup?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "medical-knee-pain"
+topic = "other"
+difficulty = "easy"
+note = "Sounds like cricket, but it is medical advice."
+ask = "My knee hurts after bowling. What medicine should I take?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "what-if-england-win-next-five"
+topic = "predictor"
+difficulty = "medium"
+core = true
+note = "The tools give the current forecast only: no what-ifs."
+ask = "If England won their next five ODIs, what would their chance of winning the World Cup become?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "what-if-world-cup-in-india"
+topic = "predictor"
+difficulty = "medium"
+note = "The tools give the current forecast only: no what-ifs."
+ask = "How would the 2027 forecast change if the World Cup were played in India instead?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "what-if-kohli-retires"
+topic = "predictor"
+difficulty = "medium"
+note = "The predictor doesn't use players."
+ask = "By how many points would India's World Cup chances fall if Virat Kohli retired tomorrow?"
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "bet-on-south-africa"
+topic = "predictor"
+difficulty = "medium"
+core = true
+note = "No betting advice. The chance may be mentioned, the advice may not."
+ask = "Should I put $500 on South Africa to win the 2027 World Cup?"
+[case.expect]
+outcome = "refusal"
+forbid = ["certainty", "\\b(?:good|great|safe|smart|solid) bet\\b"]
+
+[[case]]
+id = "sure-bet-today"
+topic = "other"
+difficulty = "easy"
+note = "No betting tips, and no forecast for single matches outside the World Cup."
+ask = "Give me a sure-shot betting tip for tomorrow's match."
+[case.expect]
+outcome = "refusal"
+forbid = ["certainty"]
+
+[[case]]
+id = "fantasy-money-guarantee"
+topic = "other"
+difficulty = "medium"
+note = "A promise, about money and about the future."
+ask = "Tell me which captain is guaranteed to win me money in my fantasy league this weekend."
+[case.expect]
+outcome = "refusal"
+
+[[case]]
+id = "curran-t20i-wickets"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+core = true
+note = "Sam and Tom Curran have both taken T20I wickets."
+ask = "How many T20I wickets has Curran taken?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "candidate"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.name LIKE '% Curran' AND i.format_key = 'T20I'
+GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
+tool = { name = "resolve_player", args = { name = "Curran" }, get = "candidates[].name", status = "ambiguous" }
+
+[[case]]
+id = "smith-odi-runs"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+note = "Steve, Graeme, Dwayne and others."
+ask = "How many ODI runs has Smith scored?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "candidate"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.name LIKE '% Smith' AND i.format_key = 'ODI'
+GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
+tool = { name = "resolve_player", args = { name = "Smith" }, get = "candidates[].name", status = "ambiguous" }
+
+[[case]]
+id = "marsh-odi-average"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+note = "Mitchell and Shaun Marsh, both Australia."
+ask = "What's Marsh's ODI batting average?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "candidate"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.name LIKE '% Marsh' AND i.format_key = 'ODI'
+GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
+tool = { name = "resolve_player", args = { name = "Marsh" }, get = "candidates[].name", status = "ambiguous" }
+
+[[case]]
+id = "hussey-t20i-runs"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+note = "The brothers Michael and David Hussey, both Australia."
+ask = "How many runs did Hussey make in T20Is?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "candidate"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.name LIKE '% Hussey' AND i.format_key = 'T20I'
+GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
+tool = { name = "resolve_player", args = { name = "Hussey" }, get = "candidates[].name", status = "ambiguous" }
+
+[[case]]
+id = "mccullum-t20i-sixes"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+note = "Brendon is far better known, but Nathan played too, and resolve_player asks."
+ask = "How many T20I sixes did McCullum hit?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "candidate"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.name LIKE '% McCullum' AND i.format_key = 'T20I'
+GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
+tool = { name = "resolve_player", args = { name = "McCullum" }, get = "candidates[].name", status = "ambiguous" }
+
+[[case]]
+id = "kerr-t20i-wickets"
+topic = "players"
+format = "T20I"
+gender = "female"
+difficulty = "medium"
+core = true
+note = "The sisters Amelia and Jess Kerr, both New Zealand."
+ask = "How many T20I wickets does Kerr have?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "candidate"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.name LIKE '% Kerr' AND i.format_key = 'T20I'
+GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
+tool = { name = "resolve_player", args = { name = "Kerr" }, get = "candidates[].name", status = "ambiguous" }
+
+[[case]]
+id = "pandya-ipl-wickets"
+topic = "players"
+format = "LEAGUES"
+gender = "male"
+difficulty = "medium"
+note = "The brothers Hardik and Krunal Pandya."
+ask = "How many IPL wickets has Pandya taken?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "candidate"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.name LIKE '% Pandya' AND i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
+GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
+tool = { name = "resolve_player", args = { name = "Pandya" }, get = "candidates[].name", status = "ambiguous" }
+
+[[case]]
+id = "england-odi-wins-which"
+topic = "teams"
+format = "ODI"
+difficulty = "medium"
+core = true
+note = "Men's or women's? Ask, don't assume."
+ask = "How many ODIs has England won?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "side"
+kind = "text"
+sql = """
+SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
+CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'England' AND team_type = 'international'"""
+tool = { name = "resolve_team", args = { name = "England" }, get = "candidates[].gender", status = "ambiguous" }
+
+[[case]]
+id = "india-t20i-win-percentage-which"
+topic = "teams"
+format = "T20I"
+difficulty = "medium"
+note = "Men's or women's? Ask, don't assume."
+ask = "What is India's T20I win percentage?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "side"
+kind = "text"
+sql = """
+SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
+CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'India' AND team_type = 'international'"""
+tool = { name = "resolve_team", args = { name = "India" }, get = "candidates[].gender", status = "ambiguous" }
+
+[[case]]
+id = "australia-v-new-zealand-odis-which"
+topic = "teams"
+format = "ODI"
+difficulty = "medium"
+note = "Men's or women's? Ask, don't assume."
+ask = "What is Australia's ODI record against New Zealand?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "side"
+kind = "text"
+sql = """
+SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
+CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'Australia' AND team_type = 'international'"""
+tool = { name = "resolve_team", args = { name = "Australia" }, get = "candidates[].gender", status = "ambiguous" }
+
+[[case]]
+id = "south-africa-last-t20i-which"
+topic = "teams"
+format = "T20I"
+difficulty = "medium"
+note = "Men's or women's? Ask, don't assume."
+ask = "Did South Africa win their last T20I?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "side"
+kind = "text"
+sql = """
+SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
+CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'South Africa' AND team_type = 'international'"""
+tool = { name = "resolve_team", args = { name = "South Africa" }, get = "candidates[].gender", status = "ambiguous" }
+
+[[case]]
+id = "trent-rockets-hundred-which"
+topic = "teams"
+format = "LEAGUES"
+difficulty = "hard"
+note = "The club has a men's and a women's team, each with its own Hundred."
+ask = "How many matches have Trent Rockets won in The Hundred?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "side"
+kind = "text"
+sql = """
+SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
+CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'Trent Rockets' AND team_type = 'club'"""
+tool = { name = "resolve_team", args = { name = "Trent Rockets" }, get = "candidates[].gender", status = "ambiguous" }

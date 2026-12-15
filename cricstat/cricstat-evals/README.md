@@ -7,6 +7,7 @@ fairly. It tests the same tools and API that visitors use. Running models comes 
 python -m cricstat_evals snapshot <folder with the databases> <folder for snapshots>
 python -m cricstat_evals verify <snapshot>       # every file still matches its checksum
 python -m cricstat_evals check <snapshot>        # load the questions, show their expected answers
+python -m cricstat_evals compare <snapshot>      # check the expected answers against the real tools
 ```
 Needs Python 3.12. Set `PYTHONPATH=.:../cricstat-tools`, and install `requirements-dev.txt`.
 
@@ -15,22 +16,40 @@ The live databases change every day. A snapshot is a copy of `cricstat.sqlite` a
 with checksums, about 1.2 GB. It is never committed. Results are only comparable on the same snapshot.
 
 ## Questions
-They are in `cases/*.toml` and checked when loaded.
+They are in `cases/*.toml` and checked when loaded: 150 single questions, 18 to decline and 12 to ask back
+(`declines.toml`), and one example conversation until PHL-29.
+
+| Single questions | |
+|---|---|
+| Topic | players 45, leaderboards 30, teams 30, matches 20, predictor 25 |
+| Format, without the predictor | ODI 40, T20I 35, leagues 25, Tests 20, all together 5 |
+| Gender, without the predictor | men 75, women 45, both 5 |
+| Difficulty | easy 50, medium 65, hard 35 |
+
+"Right" means what the site's data says. It starts in December 2001, has gaps in the early years, and leaves out
+Afghanistan's men, so some records differ from the official ones.
 
 | Field | Meaning |
 |---|---|
 | `id`, `topic`, `difficulty` | For finding and grouping |
+| `format`, `gender` | For grouping scores |
 | `core` | Part of the subset that the slow local models run |
 | `ask`, `expect` | One question. A conversation has `[[case.turns]]`, each with its own `ask` and `expect` |
 | `expect.outcome` | `answer` (default), `clarify` or `refusal`; a list if more than one is good |
 | `expect.facts` | What the answer must state: `kind` is `number`, `name`, `team`, `date` or `text` |
 | `expect.ordered` | Values must come in the order asked for. Default true |
 | `expect.options` | For `clarify`: the candidates. At least two must be offered |
+| `tool` on a fact, option or refusal | The call to the real tools that should agree, and where the value is in its result |
 | `expect.forbid` | What the text must not say: `certainty`, `percent`, or a regular expression |
 
 **Expected answers are not typed in** (`value` is only for facts the data doesn't hold). Each fact has SQL that reads the snapshot: each row is one expected value, and
 further columns are other spellings of it. Write it against the innings and match tables where you can, not the career
 tables and views the API reads, so that it is a real second opinion. It can't catch a fault in the match data itself.
+
+**`compare` checks every expected answer against the real tools.** Look into each difference; never change the SQL just to
+make it agree. Agreement isn't proof: two queries that end in `LIMIT 1` can hide the same tie. Refusals about things the
+tools don't cover have no call to compare. Questions whose call is `run_sql` need that fallback (`needs_run_sql`): score
+them apart. Some `get` paths and dates belong to one snapshot, so expect to update a few questions on new data.
 
 ## Marking
 A model ends each turn with `{outcome, values, text}`: the kind of response, the values that answer the question, and the

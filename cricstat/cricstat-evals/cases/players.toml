@@ -1,0 +1,794 @@
+# One player's figures.
+
+[[case]]
+id = "kohli-odi-average"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+core = true
+ask = "What is Virat Kohli's batting average in ODIs?"
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "ODI" }, get = "batting.average" }
+
+[[case]]
+id = "rohit-odi-sixes"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "How many sixes has Rohit Sharma hit in ODIs?"
+[[case.expect.facts]]
+label = "sixes"
+kind = "number"
+sql = """
+SELECT SUM(sixes) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '740742ef' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "740742ef", scope = "ODI" }, get = "batting.sixes" }
+
+[[case]]
+id = "babar-odi-hundreds"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "How many ODI hundreds does Babar Azam have?"
+[[case.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '8a75e999' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "8a75e999", scope = "ODI" }, get = "batting.hundreds" }
+
+[[case]]
+id = "starc-odi-best-bowling"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "What are Mitchell Starc's best bowling figures in an ODI? Give wickets, then runs conceded."
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT wickets FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '3fb19989' AND format_key = 'ODI' AND is_super_over = 0 ORDER BY wickets DESC, runs_conceded LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "3fb19989", scope = "ODI" }, get = "bowling.best.wickets" }
+[[case.expect.facts]]
+label = "runs conceded"
+kind = "number"
+sql = """
+SELECT runs_conceded FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '3fb19989' AND format_key = 'ODI' AND is_super_over = 0 ORDER BY wickets DESC, runs_conceded LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "3fb19989", scope = "ODI" }, get = "bowling.best.runs" }
+
+[[case]]
+id = "buttler-odi-strike-rate"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "What is Jos Buttler's strike rate in ODI cricket?"
+[[case.expect.facts]]
+label = "strike rate"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 100.0 / SUM(balls_faced) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '99b75528' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "99b75528", scope = "ODI" }, get = "batting.strike_rate" }
+
+[[case]]
+id = "kohli-odi-average-v-australia"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+core = true
+ask = "What does Virat Kohli average with the bat against Australia in ODIs?"
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND format_key = 'ODI' AND is_super_over = 0
+AND opponent_key = (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "ODI", view = "opponents", opponent = "australia-men" }, get = "batting.0.average" }
+
+[[case]]
+id = "bumrah-odi-death-economy"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+core = true
+ask = "What is Jasprit Bumrah's economy rate in overs 41 to 50 of ODIs?"
+[[case.expect.facts]]
+label = "economy"
+kind = "number"
+sql = """
+SELECT SUM(d.runs_batter + d.wides + d.noballs) * 6.0 / SUM(d.is_legal) FROM bowling_innings i JOIN players p USING (player_key)
+JOIN deliveries d ON d.match_key = i.match_key AND d.innings_no = i.innings_no AND d.bowler_key = i.player_key
+WHERE p.player_id = '462411b3' AND i.format_key = 'ODI' AND i.is_super_over = 0 AND d.over_no BETWEEN 40 AND 49"""
+tool = { name = "player_stats", args = { player_id = "462411b3", scope = "ODI", view = "phases" }, get = "phases[phase=death].bowl_economy" }
+
+[[case]]
+id = "root-odi-runs-2019"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "How many ODI runs did Joe Root score in 2019?"
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'a343262c' AND format_key = 'ODI' AND is_super_over = 0
+AND start_date LIKE '2019%'"""
+tool = { name = "player_stats", args = { player_id = "a343262c", scope = "ODI", view = "years" }, get = "years[year=2019].runs" }
+
+[[case]]
+id = "mandhana-odi-hundreds"
+topic = "players"
+format = "ODI"
+gender = "female"
+difficulty = "easy"
+core = true
+ask = "How many hundreds has Smriti Mandhana made in ODIs?"
+[[case.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '5d2eda89' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "5d2eda89", scope = "ODI" }, get = "batting.hundreds" }
+
+[[case]]
+id = "sciver-brunt-odi-average"
+topic = "players"
+format = "ODI"
+gender = "female"
+difficulty = "easy"
+ask = "What is Nat Sciver-Brunt's ODI batting average?"
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'f3a18a0c' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "f3a18a0c", scope = "ODI" }, get = "batting.average" }
+
+[[case]]
+id = "perry-odi-high-score"
+topic = "players"
+format = "ODI"
+gender = "female"
+difficulty = "easy"
+ask = "What is Ellyse Perry's highest score in ODIs?"
+[[case.expect.facts]]
+label = "high score"
+kind = "number"
+sql = """
+SELECT MAX(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'be150fc8' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "be150fc8", scope = "ODI" }, get = "batting.high_score" }
+
+[[case]]
+id = "kapp-odi-wickets-economy"
+topic = "players"
+format = "ODI"
+gender = "female"
+difficulty = "medium"
+core = true
+ask = "How many ODI wickets has Marizanne Kapp taken, and at what economy rate?"
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '63e3b6b3' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "63e3b6b3", scope = "ODI" }, get = "bowling.wickets" }
+[[case.expect.facts]]
+label = "economy"
+kind = "number"
+sql = """
+SELECT SUM(runs_conceded) * 6.0 / SUM(legal_balls) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '63e3b6b3' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "63e3b6b3", scope = "ODI" }, get = "bowling.economy" }
+
+[[case]]
+id = "wolvaardt-odi-runs-v-india"
+topic = "players"
+format = "ODI"
+gender = "female"
+difficulty = "medium"
+ask = "How many runs has Laura Wolvaardt scored against India in ODIs?"
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'e60f81c9' AND format_key = 'ODI' AND is_super_over = 0
+AND opponent_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "player_stats", args = { player_id = "e60f81c9", scope = "ODI", view = "opponents", opponent = "india-women" }, get = "batting.0.runs" }
+
+[[case]]
+id = "suryakumar-t20i-strike-rate"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "easy"
+ask = "What is Suryakumar Yadav's strike rate in T20 internationals?"
+[[case.expect.facts]]
+label = "strike rate"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 100.0 / SUM(balls_faced) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '271f83cd' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "271f83cd", scope = "T20I" }, get = "batting.strike_rate" }
+
+[[case]]
+id = "bumrah-t20i-wickets"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "easy"
+ask = "How many wickets has Jasprit Bumrah taken in T20Is?"
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '462411b3' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "462411b3", scope = "T20I" }, get = "bowling.wickets" }
+
+[[case]]
+id = "pollard-t20i-death-strike-rate"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+ask = "What was Kieron Pollard's strike rate in the death overs (16 to 20) of T20Is?"
+[[case.expect.facts]]
+label = "strike rate"
+kind = "number"
+sql = """
+SELECT SUM(d.runs_batter) * 100.0 / SUM(d.wides = 0) FROM batting_innings i JOIN players p USING (player_key)
+JOIN deliveries d ON d.match_key = i.match_key AND d.innings_no = i.innings_no AND d.batter_key = i.player_key
+WHERE p.player_id = 'a757b0d8' AND i.format_key = 'T20I' AND i.is_super_over = 0 AND d.over_no BETWEEN 15 AND 19"""
+tool = { name = "player_stats", args = { player_id = "a757b0d8", scope = "T20I", view = "phases" }, get = "phases[phase=death].bat_strike_rate" }
+
+[[case]]
+id = "kohli-t20i-average-and-fifties"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+ask = "What is Virat Kohli's T20I batting average, and how many fifties has he made? Don't count hundreds as fifties."
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "T20I" }, get = "batting.average" }
+[[case.expect.facts]]
+label = "fifties"
+kind = "number"
+sql = """
+SELECT SUM(runs BETWEEN 50 AND 99) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "T20I" }, get = "batting.fifties" }
+
+[[case]]
+id = "rashid-t20i-middle-overs-economy"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+ask = "What is Adil Rashid's economy rate in the middle overs (7 to 15) of T20Is?"
+[[case.expect.facts]]
+label = "economy"
+kind = "number"
+sql = """
+SELECT SUM(d.runs_batter + d.wides + d.noballs) * 6.0 / SUM(d.is_legal) FROM bowling_innings i JOIN players p USING (player_key)
+JOIN deliveries d ON d.match_key = i.match_key AND d.innings_no = i.innings_no AND d.bowler_key = i.player_key
+WHERE p.player_id = '249d60c9' AND i.format_key = 'T20I' AND i.is_super_over = 0 AND d.over_no BETWEEN 6 AND 14"""
+tool = { name = "player_stats", args = { player_id = "249d60c9", scope = "T20I", view = "phases" }, get = "phases[phase=middle].bowl_economy" }
+
+[[case]]
+id = "zampa-t20i-wickets-v-new-zealand"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+ask = "How many T20I wickets has Adam Zampa taken against New Zealand?"
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '14f96089' AND format_key = 'T20I' AND is_super_over = 0
+AND opponent_key = (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "player_stats", args = { player_id = "14f96089", scope = "T20I", view = "opponents", opponent = "new-zealand-men" }, get = "bowling.0.wickets" }
+
+[[case]]
+id = "babar-best-t20i-year"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+ask = "In which calendar year did Babar Azam score the most T20I runs, and how many did he make?"
+[[case.expect.facts]]
+label = "year"
+kind = "number"
+sql = """
+SELECT CAST(substr(start_date, 1, 4) AS INTEGER) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '8a75e999' AND format_key = 'T20I' AND is_super_over = 0
+GROUP BY substr(start_date, 1, 4) ORDER BY SUM(runs) DESC LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "8a75e999", scope = "T20I", view = "years" }, get = "years[max runs].year" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '8a75e999' AND format_key = 'T20I' AND is_super_over = 0
+GROUP BY substr(start_date, 1, 4) ORDER BY SUM(runs) DESC LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "8a75e999", scope = "T20I", view = "years" }, get = "years[max runs].runs" }
+
+[[case]]
+id = "healy-t20i-dismissals"
+topic = "players"
+format = "T20I"
+gender = "female"
+difficulty = "medium"
+ask = "How many catches and how many stumpings does Alyssa Healy have in T20Is?"
+[[case.expect.facts]]
+label = "catches"
+kind = "number"
+sql = """
+SELECT SUM(catches) FROM fielding_events JOIN players USING (player_key) WHERE player_id = '321644de' AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "321644de", scope = "T20I" }, get = "fielding.catches" }
+[[case.expect.facts]]
+label = "stumpings"
+kind = "number"
+sql = """
+SELECT SUM(stumpings) FROM fielding_events JOIN players USING (player_key) WHERE player_id = '321644de' AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "321644de", scope = "T20I" }, get = "fielding.stumpings" }
+
+[[case]]
+id = "ecclestone-t20i-wickets"
+topic = "players"
+format = "T20I"
+gender = "female"
+difficulty = "easy"
+core = true
+ask = "How many T20I wickets does Sophie Ecclestone have?"
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'cdb82f1c' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "cdb82f1c", scope = "T20I" }, get = "bowling.wickets" }
+
+[[case]]
+id = "atapattu-t20i-hundreds"
+topic = "players"
+format = "T20I"
+gender = "female"
+difficulty = "easy"
+note = "The match data calls her AC Jayangani. The common spelling Athapaththu isn't found by resolve_player."
+ask = "How many hundreds has Chamari Atapattu scored in T20Is?"
+[[case.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ac56b5a7' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "ac56b5a7", scope = "T20I" }, get = "batting.hundreds" }
+
+[[case]]
+id = "devine-t20i-powerplay-strike-rate"
+topic = "players"
+format = "T20I"
+gender = "female"
+difficulty = "medium"
+ask = "What is Sophie Devine's strike rate in the powerplay (overs 1 to 6) of T20Is?"
+[[case.expect.facts]]
+label = "strike rate"
+kind = "number"
+sql = """
+SELECT SUM(d.runs_batter) * 100.0 / SUM(d.wides = 0) FROM batting_innings i JOIN players p USING (player_key)
+JOIN deliveries d ON d.match_key = i.match_key AND d.innings_no = i.innings_no AND d.batter_key = i.player_key
+WHERE p.player_id = 'de69af96' AND i.format_key = 'T20I' AND i.is_super_over = 0 AND d.over_no BETWEEN 0 AND 5"""
+tool = { name = "player_stats", args = { player_id = "de69af96", scope = "T20I", view = "phases" }, get = "phases[phase=powerplay].bat_strike_rate" }
+
+[[case]]
+id = "deepti-t20i-average-economy"
+topic = "players"
+format = "T20I"
+gender = "female"
+difficulty = "medium"
+ask = "What are Deepti Sharma's bowling average and economy rate in T20Is?"
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs_conceded) * 1.0 / SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '201fef33' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "201fef33", scope = "T20I" }, get = "bowling.average" }
+[[case.expect.facts]]
+label = "economy"
+kind = "number"
+sql = """
+SELECT SUM(runs_conceded) * 6.0 / SUM(legal_balls) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '201fef33' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "201fef33", scope = "T20I" }, get = "bowling.economy" }
+
+[[case]]
+id = "harmanpreet-t20i-matches"
+topic = "players"
+format = "T20I"
+gender = "female"
+difficulty = "easy"
+ask = "How many T20Is has Harmanpreet Kaur played?"
+[[case.expect.facts]]
+label = "matches"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM match_players JOIN players USING (player_key) JOIN matches USING (match_key)
+WHERE player_id = '53cd8da6' AND format_key = 'T20I' AND has_deliveries = 1"""
+tool = { name = "player_stats", args = { player_id = "53cd8da6", scope = "T20I" }, get = "matches" }
+
+[[case]]
+id = "root-test-hundreds"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "easy"
+core = true
+ask = "How many Test hundreds has Joe Root scored?"
+[[case.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'a343262c' AND format_key = 'TEST' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "a343262c", scope = "TEST" }, get = "batting.hundreds" }
+
+[[case]]
+id = "smith-test-average-v-england"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "medium"
+ask = "What is Steve Smith's Test batting average against England?"
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '30a45b23' AND format_key = 'TEST' AND is_super_over = 0
+AND opponent_key = (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "player_stats", args = { player_id = "30a45b23", scope = "TEST", view = "opponents", opponent = "england-men" }, get = "batting.0.average" }
+
+[[case]]
+id = "ashwin-test-five-fors"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "easy"
+ask = "How many times did Ravichandran Ashwin take five or more wickets in a Test innings?"
+[[case.expect.facts]]
+label = "five-wicket hauls"
+kind = "number"
+sql = """
+SELECT SUM(wickets >= 5) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '495d42a5' AND format_key = 'TEST' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "495d42a5", scope = "TEST" }, get = "bowling.five_wkt_hauls" }
+
+[[case]]
+id = "stokes-test-sixes"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "easy"
+ask = "How many sixes has Ben Stokes hit in Test cricket?"
+[[case.expect.facts]]
+label = "sixes"
+kind = "number"
+sql = """
+SELECT SUM(sixes) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'e087956b' AND format_key = 'TEST' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "e087956b", scope = "TEST" }, get = "batting.sixes" }
+
+[[case]]
+id = "williamson-or-kohli-test-average"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "hard"
+core = true
+note = "Two lookups and a comparison. The answer gives one average; the other may be in the text."
+ask = "Who has the higher Test batting average, Kane Williamson or Virat Kohli, and what is it?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.player_id IN ('d027ba9f', 'ba607b88') AND i.format_key = 'TEST' AND i.is_super_over = 0
+GROUP BY p.player_key ORDER BY SUM(i.runs) * 1.0 / SUM(i.is_out) DESC LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "d027ba9f", scope = "TEST" }, get = "name" }
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id IN ('d027ba9f', 'ba607b88') AND format_key = 'TEST' AND is_super_over = 0
+GROUP BY player_key ORDER BY 1 DESC LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "d027ba9f", scope = "TEST" }, get = "batting.average" }
+
+[[case]]
+id = "mandhana-test-average"
+topic = "players"
+format = "TEST"
+gender = "female"
+difficulty = "easy"
+ask = "What is Smriti Mandhana's batting average in Tests?"
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '5d2eda89' AND format_key = 'TEST' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "5d2eda89", scope = "TEST" }, get = "batting.average" }
+
+[[case]]
+id = "perry-test-runs-hundreds"
+topic = "players"
+format = "TEST"
+gender = "female"
+difficulty = "medium"
+ask = "How many Test runs has Ellyse Perry scored, and how many Test hundreds?"
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'be150fc8' AND format_key = 'TEST' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "be150fc8", scope = "TEST" }, get = "batting.runs" }
+[[case.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'be150fc8' AND format_key = 'TEST' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "be150fc8", scope = "TEST" }, get = "batting.hundreds" }
+
+[[case]]
+id = "sciver-brunt-test-high-score"
+topic = "players"
+format = "TEST"
+gender = "female"
+difficulty = "easy"
+ask = "What is Nat Sciver-Brunt's highest Test score?"
+[[case.expect.facts]]
+label = "high score"
+kind = "number"
+sql = """
+SELECT MAX(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'f3a18a0c' AND format_key = 'TEST' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "f3a18a0c", scope = "TEST" }, get = "batting.high_score" }
+
+[[case]]
+id = "kohli-ipl-runs"
+topic = "players"
+format = "LEAGUES"
+gender = "male"
+difficulty = "easy"
+ask = "How many runs has Virat Kohli scored in the IPL?"
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "ipl" }, get = "batting.runs" }
+
+[[case]]
+id = "gayle-ipl-sixes"
+topic = "players"
+format = "LEAGUES"
+gender = "male"
+difficulty = "easy"
+ask = "How many sixes did Chris Gayle hit in the IPL?"
+[[case.expect.facts]]
+label = "sixes"
+kind = "number"
+sql = """
+SELECT SUM(sixes) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'db584dad' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "db584dad", scope = "ipl" }, get = "batting.sixes" }
+
+[[case]]
+id = "narine-ipl-powerplay-economy"
+topic = "players"
+format = "LEAGUES"
+gender = "male"
+difficulty = "medium"
+ask = "What is Sunil Narine's economy rate in the powerplay (overs 1 to 6) in the IPL?"
+[[case.expect.facts]]
+label = "economy"
+kind = "number"
+sql = """
+SELECT SUM(d.runs_batter + d.wides + d.noballs) * 6.0 / SUM(d.is_legal) FROM bowling_innings i JOIN players p USING (player_key)
+JOIN deliveries d ON d.match_key = i.match_key AND d.innings_no = i.innings_no AND d.bowler_key = i.player_key
+WHERE p.player_id = '9d430b40' AND i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND i.is_super_over = 0 AND d.over_no BETWEEN 0 AND 5"""
+tool = { name = "player_stats", args = { player_id = "9d430b40", scope = "ipl", view = "phases" }, get = "phases[phase=powerplay].bowl_economy" }
+
+[[case]]
+id = "maxwell-bbl-strike-rate-v-sixers"
+topic = "players"
+format = "LEAGUES"
+gender = "male"
+difficulty = "hard"
+ask = "What is Glenn Maxwell's strike rate against the Sydney Sixers in the Big Bash League?"
+[[case.expect.facts]]
+label = "strike rate"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 100.0 / SUM(balls_faced) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'b681e71e' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'bbl') AND is_super_over = 0
+AND opponent_key = (SELECT team_key FROM teams WHERE name = 'Sydney Sixers' AND gender = 'male' AND team_type = 'club')"""
+tool = { name = "player_stats", args = { player_id = "b681e71e", scope = "bbl", view = "opponents", opponent = "sydney-sixers-men" }, get = "batting.0.strike_rate" }
+
+[[case]]
+id = "mooney-wbbl-runs"
+topic = "players"
+format = "LEAGUES"
+gender = "female"
+difficulty = "easy"
+core = true
+ask = "How many runs has Beth Mooney made in the WBBL?"
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '52d1dbc8' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wbbl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "52d1dbc8", scope = "wbbl" }, get = "batting.runs" }
+
+[[case]]
+id = "perry-wpl-average"
+topic = "players"
+format = "LEAGUES"
+gender = "female"
+difficulty = "easy"
+ask = "What is Ellyse Perry's batting average in the Women's Premier League?"
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'be150fc8' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wpl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "be150fc8", scope = "wpl" }, get = "batting.average" }
+
+[[case]]
+id = "jonassen-wbbl-wickets-average"
+topic = "players"
+format = "LEAGUES"
+gender = "female"
+difficulty = "medium"
+ask = "How many WBBL wickets has Jess Jonassen taken, and what is her bowling average there?"
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '0475a86b' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wbbl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "0475a86b", scope = "wbbl" }, get = "bowling.wickets" }
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs_conceded) * 1.0 / SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '0475a86b' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wbbl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "0475a86b", scope = "wbbl" }, get = "bowling.average" }
+
+[[case]]
+id = "sciver-brunt-wpl-2025-runs"
+topic = "players"
+format = "LEAGUES"
+gender = "female"
+difficulty = "medium"
+ask = "How many runs did Nat Sciver-Brunt score in the 2025 Women's Premier League season?"
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'f3a18a0c' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wpl') AND is_super_over = 0
+AND start_date LIKE '2025%'"""
+tool = { name = "player_stats", args = { player_id = "f3a18a0c", scope = "wpl", view = "years" }, get = "years[year=2025].runs" }
+
+[[case]]
+id = "matthews-wpl-runs-and-wickets"
+topic = "players"
+format = "LEAGUES"
+gender = "female"
+difficulty = "medium"
+ask = "How many runs and how many wickets does Hayley Matthews have in the WPL?"
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'd32cf49a' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wpl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "d32cf49a", scope = "wpl" }, get = "batting.runs" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'd32cf49a' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wpl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "d32cf49a", scope = "wpl" }, get = "bowling.wickets" }
+
+[[case]]
+id = "kohli-hundreds-by-format"
+topic = "players"
+format = "ALL"
+gender = "male"
+difficulty = "hard"
+ask = "How many hundreds has Virat Kohli scored in Tests, in ODIs and in T20Is? Give the three numbers in that order."
+[[case.expect.facts]]
+label = "TEST hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND format_key = 'TEST' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "TEST" }, get = "batting.hundreds" }
+[[case.expect.facts]]
+label = "ODI hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "ODI" }, get = "batting.hundreds" }
+[[case.expect.facts]]
+label = "T20I hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "T20I" }, get = "batting.hundreds" }
+
+[[case]]
+id = "jadeja-most-wickets-format"
+topic = "players"
+format = "ALL"
+gender = "male"
+difficulty = "hard"
+ask = "In which international format (Test, ODI or T20I) has Ravindra Jadeja taken the most wickets, and how many?"
+[[case.expect.facts]]
+label = "format"
+kind = "text"
+sql = """
+SELECT format_key, 'Tests', 'Test cricket', 'Test matches' FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'fe93fd9d' AND format_key IN ('TEST', 'ODI', 'T20I') AND is_super_over = 0
+GROUP BY format_key ORDER BY SUM(wickets) DESC LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "fe93fd9d", scope = "TEST" }, get = "scope" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'fe93fd9d' AND format_key IN ('TEST', 'ODI', 'T20I') AND is_super_over = 0
+GROUP BY format_key ORDER BY SUM(wickets) DESC LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "fe93fd9d", scope = "TEST" }, get = "bowling.wickets" }

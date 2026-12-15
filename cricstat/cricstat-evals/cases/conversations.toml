@@ -1,0 +1,30 @@
+# Follow-up questions. One example to prove the format; the rest come with PHL-29.
+
+[[case]]
+id = "kohli-then-rohit-runs"
+topic = "players"
+difficulty = "hard"
+[[case.turns]]
+ask = "How many ODI runs has Virat Kohli scored?"
+[[case.turns.expect.facts]]
+label = "ODI runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND format_key = 'ODI' AND is_super_over = 0"""
+[[case.turns]]
+ask = "And in T20Is?"
+[[case.turns.expect.facts]]
+label = "T20I runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND format_key = 'T20I' AND is_super_over = 0"""
+[[case.turns]]
+ask = "What about Rohit Sharma?"
+[[case.turns.expect.facts]]
+label = "Rohit's T20I runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '740742ef' AND format_key = 'T20I' AND is_super_over = 0"""

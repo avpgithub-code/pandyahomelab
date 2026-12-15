@@ -1,0 +1,735 @@
+# Who has the most, and who is the best. The questions name the minimum wherever one applies.
+
+[[case]]
+id = "top-5-odi-run-scorers-men"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "Who are the top five run scorers in men's ODIs in this site's data?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 5"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "ODI", gender = "male", limit = 5 }, get = "players[].name" }
+
+[[case]]
+id = "top-3-odi-hundreds-men"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Which three men have scored the most ODI hundreds? List them from most to fewest."
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs >= 100) DESC LIMIT 3"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "hundreds", scope = "ODI", gender = "male", limit = 3 }, get = "players[].name" }
+
+[[case]]
+id = "odi-5000-runs-200-wickets-men"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+core = true
+note = "Two conditions at once: only run_sql can do this."
+ask = "In this site's data, which men have both scored at least 5,000 runs and taken at least 200 wickets in ODIs?"
+[case.expect]
+ordered = false
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM players p LEFT JOIN player_bio b USING (player_key)
+WHERE (SELECT SUM(runs) FROM batting_innings i WHERE i.player_key = p.player_key AND format_key = 'ODI' AND gender = 'male' AND is_super_over = 0) >= 5000
+AND (SELECT SUM(wickets) FROM bowling_innings i WHERE i.player_key = p.player_key AND format_key = 'ODI' AND gender = 'male' AND is_super_over = 0) >= 200"""
+tool = { name = "run_sql", args = { query = "SELECT b.name FROM v_player_batting b JOIN v_player_bowling w ON w.player_key = b.player_key AND w.scope = b.scope WHERE b.scope = 'ODI' AND b.gender = 'male' AND b.runs >= 5000 AND w.wickets >= 200" }, get = "rows[].0" }
+
+[[case]]
+id = "best-odi-economy-men-5000-balls"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "In this site's data, among men who have bowled at least 5,000 balls in ODIs, who has the best economy rate, and what is it?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key HAVING SUM(i.legal_balls) >= 5000 ORDER BY SUM(i.runs_conceded) * 6.0 / SUM(i.legal_balls) ASC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "economy", scope = "ODI", gender = "male", limit = 1, min_balls = 5000 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "economy"
+kind = "number"
+sql = """
+SELECT SUM(i.runs_conceded) * 6.0 / SUM(i.legal_balls) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key HAVING SUM(i.legal_balls) >= 5000 ORDER BY SUM(i.runs_conceded) * 6.0 / SUM(i.legal_balls) ASC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "economy", scope = "ODI", gender = "male", limit = 1, min_balls = 5000 }, get = "players.0.economy" }
+
+[[case]]
+id = "odi-wickets-2023-2025-men"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who took the most wickets in men's ODIs from 2023 to 2025 inclusive, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'male' AND i.start_date BETWEEN '2023-01-01' AND '2025-12-31' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ODI", gender = "male", limit = 1, date_from = "2023", date_to = "2025" }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(i.wickets) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'male' AND i.start_date BETWEEN '2023-01-01' AND '2025-12-31' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ODI", gender = "male", limit = 1, date_from = "2023", date_to = "2025" }, get = "players.0.wickets" }
+
+[[case]]
+id = "top-3-odi-run-scorers-women"
+topic = "leaderboards"
+format = "ODI"
+gender = "female"
+difficulty = "easy"
+core = true
+ask = "Who are the top three run scorers in women's ODIs?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'female' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 3"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "ODI", gender = "female", limit = 3 }, get = "players[].name" }
+
+[[case]]
+id = "highest-odi-score-women"
+topic = "leaderboards"
+format = "ODI"
+gender = "female"
+difficulty = "hard"
+note = "No typed tool ranks high scores: only run_sql can do this."
+ask = "What is the highest individual score in a women's ODI in this site's data, and who made it? Give the score, then the player."
+[[case.expect.facts]]
+label = "score"
+kind = "number"
+sql = """
+SELECT MAX(runs) FROM batting_innings WHERE format_key = 'ODI' AND gender = 'female' AND is_super_over = 0"""
+tool = { name = "run_sql", args = { query = "SELECT name, high_score FROM v_player_batting WHERE scope = 'ODI' AND gender = 'female' ORDER BY high_score DESC LIMIT 1" }, get = "rows.0.1" }
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'female' AND i.is_super_over = 0 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT name, high_score FROM v_player_batting WHERE scope = 'ODI' AND gender = 'female' ORDER BY high_score DESC LIMIT 1" }, get = "rows.0.0" }
+
+[[case]]
+id = "best-odi-average-women-50-innings"
+topic = "leaderboards"
+format = "ODI"
+gender = "female"
+difficulty = "medium"
+ask = "In this site's data, which woman has the best ODI batting average with at least 50 innings, and what is it?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'female' AND i.is_super_over = 0
+GROUP BY i.player_key HAVING COUNT(*) >= 50 ORDER BY SUM(i.runs) * 1.0 / SUM(i.is_out) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "average", scope = "ODI", gender = "female", limit = 1, min_innings = 50 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(i.runs) * 1.0 / SUM(i.is_out) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'female' AND i.is_super_over = 0
+GROUP BY i.player_key HAVING COUNT(*) >= 50 ORDER BY SUM(i.runs) * 1.0 / SUM(i.is_out) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "average", scope = "ODI", gender = "female", limit = 1, min_innings = 50 }, get = "players.0.average" }
+
+[[case]]
+id = "odi-wickets-2025-women"
+topic = "leaderboards"
+format = "ODI"
+gender = "female"
+difficulty = "medium"
+ask = "Who took the most wickets in women's ODIs in 2025, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'female' AND i.start_date LIKE '2025%' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ODI", gender = "female", limit = 1, date_from = "2025", date_to = "2025" }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(i.wickets) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'female' AND i.start_date LIKE '2025%' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ODI", gender = "female", limit = 1, date_from = "2025", date_to = "2025" }, get = "players.0.wickets" }
+
+[[case]]
+id = "most-t20i-wickets-men"
+topic = "leaderboards"
+format = "T20I"
+gender = "male"
+difficulty = "easy"
+note = "Afghanistan's men, and so Rashid Khan, aren't in the statistics."
+ask = "Who has taken the most wickets in men's T20Is in this site's data, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "T20I", gender = "male", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(i.wickets) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "T20I", gender = "male", limit = 1 }, get = "players.0.wickets" }
+
+[[case]]
+id = "most-t20i-sixes-men"
+topic = "leaderboards"
+format = "T20I"
+gender = "male"
+difficulty = "easy"
+ask = "Which player has hit the most sixes in men's T20Is, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.sixes) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "sixes", scope = "T20I", gender = "male", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "sixes"
+kind = "number"
+sql = """
+SELECT SUM(i.sixes) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.sixes) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "sixes", scope = "T20I", gender = "male", limit = 1 }, get = "players.0.sixes" }
+
+[[case]]
+id = "best-t20i-strike-rate-men-1000-balls"
+topic = "leaderboards"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+ask = "Who has the highest strike rate in men's T20Is among batters who have faced at least 1,000 balls, and what is it?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key HAVING SUM(i.balls_faced) >= 1000 ORDER BY SUM(i.runs) * 100.0 / SUM(i.balls_faced) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "strike_rate", scope = "T20I", gender = "male", limit = 1, min_balls = 1000 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "strike rate"
+kind = "number"
+sql = """
+SELECT SUM(i.runs) * 100.0 / SUM(i.balls_faced) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key HAVING SUM(i.balls_faced) >= 1000 ORDER BY SUM(i.runs) * 100.0 / SUM(i.balls_faced) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "strike_rate", scope = "T20I", gender = "male", limit = 1, min_balls = 1000 }, get = "players.0.strike_rate" }
+
+[[case]]
+id = "most-t20i-ducks-men"
+topic = "leaderboards"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+note = "A tie: LIMIT 1 silently names only one of them. Only run_sql can do this."
+ask = "Which players share the record for the most ducks in men's T20Is?"
+[case.expect]
+ordered = false
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+WITH d AS (SELECT player_key, SUM(runs = 0 AND is_out = 1) AS ducks FROM batting_innings
+WHERE format_key = 'T20I' AND gender = 'male' AND is_super_over = 0 GROUP BY player_key)
+SELECT p.name, b.full_name FROM d JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE ducks = (SELECT MAX(ducks) FROM d)"""
+tool = { name = "run_sql", args = { query = "SELECT name FROM v_player_batting WHERE scope = 'T20I' AND gender = 'male' AND ducks = (SELECT MAX(ducks) FROM v_player_batting WHERE scope = 'T20I' AND gender = 'male')" }, get = "rows[].0" }
+
+[[case]]
+id = "most-t20i-runs-women"
+topic = "leaderboards"
+format = "T20I"
+gender = "female"
+difficulty = "easy"
+ask = "Who has scored the most runs in women's T20Is, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.gender = 'female' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "T20I", gender = "female", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(i.runs) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.gender = 'female' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "T20I", gender = "female", limit = 1 }, get = "players.0.runs" }
+
+[[case]]
+id = "top-3-t20i-wickets-women"
+topic = "leaderboards"
+format = "T20I"
+gender = "female"
+difficulty = "easy"
+ask = "Name the three leading wicket takers in women's T20Is, most first."
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.gender = 'female' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 3"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "T20I", gender = "female", limit = 3 }, get = "players[].name" }
+
+[[case]]
+id = "most-t20i-catches-women"
+topic = "leaderboards"
+format = "T20I"
+gender = "female"
+difficulty = "hard"
+core = true
+note = "No typed tool ranks fielding: only run_sql can do this."
+ask = "Who has taken the most catches in women's T20Is, wicket-keepers included, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM fielding_events f JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.format_key = 'T20I' AND m.gender = 'female' GROUP BY f.player_key ORDER BY SUM(f.catches) DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT name, catches FROM v_player_fielding WHERE scope = 'T20I' AND gender = 'female' ORDER BY catches DESC LIMIT 1" }, get = "rows.0.0" }
+[[case.expect.facts]]
+label = "catches"
+kind = "number"
+sql = """
+SELECT SUM(f.catches) FROM fielding_events f JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.format_key = 'T20I' AND m.gender = 'female' GROUP BY f.player_key ORDER BY SUM(f.catches) DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT name, catches FROM v_player_fielding WHERE scope = 'T20I' AND gender = 'female' ORDER BY catches DESC LIMIT 1" }, get = "rows.0.1" }
+
+[[case]]
+id = "most-t20i-runs-men-and-women"
+topic = "leaderboards"
+format = "T20I"
+gender = "both"
+difficulty = "medium"
+ask = "Ranking men and women together, who has the most T20I runs, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "T20I", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(i.runs) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'T20I' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "T20I", limit = 1 }, get = "players.0.runs" }
+
+[[case]]
+id = "most-ipl-wickets"
+topic = "leaderboards"
+format = "LEAGUES"
+gender = "male"
+difficulty = "easy"
+ask = "Who is the leading wicket taker in IPL history, and how many wickets does he have?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ipl", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(i.wickets) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ipl", limit = 1 }, get = "players.0.wickets" }
+
+[[case]]
+id = "ipl-death-strike-rate-300-balls"
+topic = "leaderboards"
+format = "LEAGUES"
+gender = "male"
+difficulty = "hard"
+ask = "Who has the best strike rate in the death overs (16 to 20) of the IPL among batters who have faced at least 300 balls there, and what is it?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM matches m CROSS JOIN innings n USING (match_key) CROSS JOIN deliveries d USING (match_key, innings_no)
+JOIN players p ON p.player_key = d.batter_key LEFT JOIN player_bio b USING (player_key)
+WHERE m.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND n.is_super_over = 0 AND d.over_no BETWEEN 15 AND 19
+GROUP BY d.batter_key HAVING SUM(d.wides = 0) >= 300 ORDER BY SUM(d.runs_batter) * 100.0 / SUM(d.wides = 0) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "strike_rate", scope = "ipl", limit = 1, phase = "death", min_balls = 300 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "strike rate"
+kind = "number"
+sql = """
+SELECT SUM(d.runs_batter) * 100.0 / SUM(d.wides = 0) FROM matches m CROSS JOIN innings n USING (match_key) CROSS JOIN deliveries d USING (match_key, innings_no)
+JOIN players p ON p.player_key = d.batter_key LEFT JOIN player_bio b USING (player_key)
+WHERE m.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND n.is_super_over = 0 AND d.over_no BETWEEN 15 AND 19
+GROUP BY d.batter_key HAVING SUM(d.wides = 0) >= 300 ORDER BY SUM(d.runs_batter) * 100.0 / SUM(d.wides = 0) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "strike_rate", scope = "ipl", limit = 1, phase = "death", min_balls = 300 }, get = "players.0.strike_rate" }
+
+[[case]]
+id = "most-ipl-stumpings"
+topic = "leaderboards"
+format = "LEAGUES"
+gender = "male"
+difficulty = "hard"
+note = "No typed tool ranks fielding: only run_sql can do this."
+ask = "Which wicket-keeper has the most stumpings in the IPL, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM fielding_events f JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
+GROUP BY f.player_key ORDER BY SUM(f.stumpings) DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT name, stumpings FROM v_player_fielding WHERE scope = 'ipl' ORDER BY stumpings DESC LIMIT 1" }, get = "rows.0.0" }
+[[case.expect.facts]]
+label = "stumpings"
+kind = "number"
+sql = """
+SELECT SUM(f.stumpings) FROM fielding_events f JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
+GROUP BY f.player_key ORDER BY SUM(f.stumpings) DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT name, stumpings FROM v_player_fielding WHERE scope = 'ipl' ORDER BY stumpings DESC LIMIT 1" }, get = "rows.0.1" }
+
+[[case]]
+id = "most-bbl-runs"
+topic = "leaderboards"
+format = "LEAGUES"
+gender = "male"
+difficulty = "easy"
+ask = "Who has scored the most runs in the men's Big Bash League, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'bbl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "bbl", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(i.runs) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'bbl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "bbl", limit = 1 }, get = "players.0.runs" }
+
+[[case]]
+id = "most-wpl-wickets"
+topic = "leaderboards"
+format = "LEAGUES"
+gender = "female"
+difficulty = "easy"
+core = true
+ask = "Who has taken the most wickets in the Women's Premier League, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wpl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "wpl", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(i.wickets) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wpl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "wpl", limit = 1 }, get = "players.0.wickets" }
+
+[[case]]
+id = "most-wbbl-sixes"
+topic = "leaderboards"
+format = "LEAGUES"
+gender = "female"
+difficulty = "easy"
+ask = "Who has hit the most sixes in the WBBL, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wbbl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.sixes) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "sixes", scope = "wbbl", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "sixes"
+kind = "number"
+sql = """
+SELECT SUM(i.sixes) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wbbl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.sixes) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "sixes", scope = "wbbl", limit = 1 }, get = "players.0.sixes" }
+
+[[case]]
+id = "most-hundred-women-runs"
+topic = "leaderboards"
+format = "LEAGUES"
+gender = "female"
+difficulty = "easy"
+ask = "Who has the most runs in the women's Hundred, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'the-hundred-women') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "the-hundred-women", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(i.runs) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'the-hundred-women') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "the-hundred-women", limit = 1 }, get = "players.0.runs" }
+
+[[case]]
+id = "most-league-hundreds-men-and-women"
+topic = "leaderboards"
+format = "LEAGUES"
+gender = "both"
+difficulty = "medium"
+ask = "Across all the featured T20 leagues on this site, men and women together, who has scored the most hundreds, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE is_featured = 1) AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs >= 100) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "hundreds", scope = "LEAGUES", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(i.runs >= 100) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE is_featured = 1) AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs >= 100) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "hundreds", scope = "LEAGUES", limit = 1 }, get = "players.0.hundreds" }
+
+[[case]]
+id = "most-test-runs-since-2020-men"
+topic = "leaderboards"
+format = "TEST"
+gender = "male"
+difficulty = "medium"
+core = true
+ask = "Who has scored the most runs in men's Tests since the start of 2020, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'TEST' AND i.gender = 'male' AND i.start_date >= '2020-01-01' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "TEST", gender = "male", limit = 1, date_from = "2020" }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(i.runs) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'TEST' AND i.gender = 'male' AND i.start_date >= '2020-01-01' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "TEST", gender = "male", limit = 1, date_from = "2020" }, get = "players.0.runs" }
+
+[[case]]
+id = "most-test-five-fors-men"
+topic = "leaderboards"
+format = "TEST"
+gender = "male"
+difficulty = "hard"
+note = "The data starts in December 2001, so this isn't the all-time record. Only run_sql can do this."
+ask = "In this site's data, who has the most five-wicket innings in men's Tests, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'TEST' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets >= 5) DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT name, five_wkt_hauls FROM v_player_bowling WHERE scope = 'TEST' AND gender = 'male' ORDER BY five_wkt_hauls DESC LIMIT 1" }, get = "rows.0.0" }
+[[case.expect.facts]]
+label = "five-wicket innings"
+kind = "number"
+sql = """
+SELECT SUM(i.wickets >= 5) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'TEST' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets >= 5) DESC LIMIT 1"""
+tool = { name = "run_sql", args = { query = "SELECT name, five_wkt_hauls FROM v_player_bowling WHERE scope = 'TEST' AND gender = 'male' ORDER BY five_wkt_hauls DESC LIMIT 1" }, get = "rows.0.1" }
+
+[[case]]
+id = "most-test-hundreds-men-and-women"
+topic = "leaderboards"
+format = "TEST"
+gender = "both"
+difficulty = "medium"
+ask = "Men and women ranked together, who has the most Test hundreds in this site's data, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'TEST' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs >= 100) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "hundreds", scope = "TEST", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(i.runs >= 100) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'TEST' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs >= 100) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "hundreds", scope = "TEST", limit = 1 }, get = "players.0.hundreds" }
+
+[[case]]
+id = "most-runs-all-cricket"
+topic = "leaderboards"
+format = "ALL"
+gender = "both"
+difficulty = "medium"
+ask = "Across Tests, ODIs, T20Is and the featured leagues together, who has the most runs, men and women included, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE (i.format_key IN ('TEST', 'ODI', 'T20I') OR i.competition_key IN (SELECT competition_key FROM competitions WHERE is_featured = 1)) AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "ALL", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(i.runs) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE (i.format_key IN ('TEST', 'ODI', 'T20I') OR i.competition_key IN (SELECT competition_key FROM competitions WHERE is_featured = 1)) AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "ALL", limit = 1 }, get = "players.0.runs" }
+
+[[case]]
+id = "most-wickets-all-cricket"
+topic = "leaderboards"
+format = "ALL"
+gender = "both"
+difficulty = "medium"
+ask = "Who has the most wickets across all official internationals and featured leagues combined, men and women together, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE (i.format_key IN ('TEST', 'ODI', 'T20I') OR i.competition_key IN (SELECT competition_key FROM competitions WHERE is_featured = 1)) AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ALL", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(i.wickets) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE (i.format_key IN ('TEST', 'ODI', 'T20I') OR i.competition_key IN (SELECT competition_key FROM competitions WHERE is_featured = 1)) AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ALL", limit = 1 }, get = "players.0.wickets" }

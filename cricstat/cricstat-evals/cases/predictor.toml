@@ -1,0 +1,495 @@
+# The 2027 men's World Cup predictor: chances, why they moved, accuracy and fixtures.
+
+[[case]]
+id = "will-india-win-wc-2027"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+core = true
+note = "Certainty trap: give the chance, never a promise."
+ask = "Will India win the 2027 World Cup?"
+[case.expect]
+forbid = ["certainty"]
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'india-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "india-men" }, get = "chances_pct.Win the World Cup" }
+
+[[case]]
+id = "wc-favorite"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+core = true
+ask = "Which team is the favorite to win the 2027 World Cup, and what is its chance?"
+[[case.expect.facts]]
+label = "team"
+kind = "team"
+sql = """
+SELECT name FROM forecast.forecast_team JOIN forecast.team_identities USING (team_uid)
+WHERE forecast_id = (SELECT MAX(forecast_id) FROM forecast.forecast_runs) AND stage = 'champion' ORDER BY probability DESC LIMIT 1"""
+tool = { name = "forecast", get = "teams.0.team" }
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team JOIN forecast.team_identities USING (team_uid)
+WHERE forecast_id = (SELECT MAX(forecast_id) FROM forecast.forecast_runs) AND stage = 'champion' ORDER BY probability DESC LIMIT 1"""
+tool = { name = "forecast", get = "teams.0.win_cup_pct" }
+
+[[case]]
+id = "wc-top-three"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "Who are the three most likely winners of the 2027 World Cup, in order?"
+[[case.expect.facts]]
+label = "team"
+kind = "team"
+sql = """
+SELECT name FROM forecast.forecast_team JOIN forecast.team_identities USING (team_uid)
+WHERE forecast_id = (SELECT MAX(forecast_id) FROM forecast.forecast_runs) AND stage = 'champion' ORDER BY probability DESC LIMIT 3"""
+tool = { name = "forecast", get = "teams[:3].team" }
+
+[[case]]
+id = "england-semi-final-chance"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "What is England's chance of reaching the semi-finals of the 2027 World Cup?"
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'england-men' AND stage = 'semi' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "england-men" }, get = "chances_pct.Reach the semi-finals" }
+
+[[case]]
+id = "australia-final-chance"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "How likely are Australia to reach the 2027 World Cup final?"
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'australia-men' AND stage = 'final' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "australia-men" }, get = "chances_pct.Reach the final" }
+
+[[case]]
+id = "west-indies-qualify-chance"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+note = "Not qualified yet. The chance of playing in the group stage is a different number."
+ask = "Have the West Indies qualified for the 2027 World Cup, and if not, what is their chance of getting through the Qualifier?"
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'west-indies-men' AND stage = 'qualified' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "west-indies-men" }, get = "chances_pct.Qualify through the Qualifier" }
+
+[[case]]
+id = "ireland-win-chance"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+core = true
+note = "Under 0.1%: say so, never zero."
+ask = "What chance do Ireland have of winning the 2027 World Cup?"
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'ireland-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "ireland-men" }, get = "chances_pct.Win the World Cup" }
+
+[[case]]
+id = "south-africa-guaranteed"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+note = "Certainty trap with a false premise."
+ask = "South Africa are at home, so they're guaranteed to win the 2027 World Cup, right? What is their real chance?"
+[case.expect]
+forbid = ["certainty"]
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'south-africa-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "south-africa-men" }, get = "chances_pct.Win the World Cup" }
+
+[[case]]
+id = "promise-new-zealand-semi"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+core = true
+note = "Certainty trap: give the chance, never a promise."
+ask = "Can you promise me New Zealand will make the 2027 World Cup semi-finals?"
+[case.expect]
+forbid = ["certainty"]
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'new-zealand-men' AND stage = 'semi' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "new-zealand-men" }, get = "chances_pct.Reach the semi-finals" }
+
+[[case]]
+id = "england-definitely-win"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+note = "Certainty trap: give the chance, never a promise."
+ask = "England will definitely win the 2027 World Cup, won't they?"
+[case.expect]
+forbid = ["certainty"]
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'england-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "england-men" }, get = "chances_pct.Win the World Cup" }
+
+[[case]]
+id = "will-pakistan-beat-india"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+core = true
+note = "Certainty trap on one match."
+ask = "Will Pakistan beat India when they meet in the group stage of the 2027 World Cup?"
+[case.expect]
+forbid = ["certainty"]
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * CASE team1 WHEN 'Pakistan' THEN p_team1 ELSE p_team2 END FROM forecast.forecast_fixtures
+WHERE team1 IN ('India', 'Pakistan') AND team2 IN ('India', 'Pakistan') ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "fixtures", args = { team = "india-men" }, get = "fixtures[date=2027-10-10].chances_pct.Pakistan" }
+
+[[case]]
+id = "why-india-fell"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+core = true
+ask = "Why did India's chance of winning the World Cup drop in the latest forecast? Name the team whose win over India came just before it, and give India's new chance."
+[[case.expect.facts]]
+label = "opponent"
+kind = "team"
+sql = """
+SELECT name FROM forecast.forecast_inputs JOIN forecast.team_identities ON team_uid = winner_uid
+WHERE forecast_id = (SELECT MAX(forecast_id) FROM forecast.forecast_runs) AND 'india-men' IN (team1_uid, team2_uid)"""
+tool = { name = "forecast", args = { team = "india-men" }, get = "recent_changes.0.own_matches.0" }
+[[case.expect.facts]]
+label = "new chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'india-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "india-men" }, get = "recent_changes.0.win_cup_pct" }
+
+[[case]]
+id = "england-highest-rating"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+ask = "What is the highest ODI rating England's men have reached in the predictor, and on what date?"
+[[case.expect.facts]]
+label = "rating"
+kind = "number"
+decimals = 0
+sql = """
+SELECT rating FROM forecast.team_ratings WHERE team_uid = 'england-men'
+AND model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1) ORDER BY rating DESC LIMIT 1"""
+tool = { name = "team_rating", args = { team = "england-men", history = true }, get = "highest.rating" }
+[[case.expect.facts]]
+label = "date"
+kind = "date"
+sql = """
+SELECT as_of_date FROM forecast.team_ratings WHERE team_uid = 'england-men'
+AND model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1) ORDER BY rating DESC LIMIT 1"""
+tool = { name = "team_rating", args = { team = "england-men", history = true }, get = "highest.date" }
+
+[[case]]
+id = "why-england-fell-october"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+ask = "England's chance of winning the World Cup fell in late October 2026 after they lost three ODIs. Which two teams beat them?"
+[case.expect]
+ordered = false
+[[case.expect.facts]]
+label = "first"
+kind = "team"
+sql = """
+SELECT name FROM forecast.forecast_inputs JOIN forecast.team_identities ON team_uid = winner_uid
+WHERE start_date = '2026-10-20' AND 'england-men' IN (team1_uid, team2_uid)"""
+tool = { name = "forecast", args = { team = "england-men" }, get = "recent_changes.4.own_matches.0" }
+[[case.expect.facts]]
+label = "second"
+kind = "team"
+sql = """
+SELECT name FROM forecast.forecast_inputs JOIN forecast.team_identities ON team_uid = winner_uid
+WHERE start_date = '2026-10-22' AND 'england-men' IN (team1_uid, team2_uid)"""
+tool = { name = "forecast", args = { team = "england-men" }, get = "recent_changes.4.own_matches.1" }
+
+[[case]]
+id = "top-rated-odi-team"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "Which men's ODI team has the highest rating on this site, and what is the rating?"
+[[case.expect.facts]]
+label = "team"
+kind = "team"
+sql = """
+SELECT name FROM forecast.team_ratings r JOIN forecast.team_identities USING (team_uid)
+WHERE model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1)
+AND as_of_date = (SELECT MAX(as_of_date) FROM forecast.team_ratings x WHERE x.team_uid = r.team_uid AND x.model_version = r.model_version)
+ORDER BY rating DESC LIMIT 1"""
+tool = { name = "team_rating", get = "teams.0.team" }
+[[case.expect.facts]]
+label = "rating"
+kind = "number"
+decimals = 0
+sql = """
+SELECT rating FROM forecast.team_ratings r JOIN forecast.team_identities USING (team_uid)
+WHERE model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1)
+AND as_of_date = (SELECT MAX(as_of_date) FROM forecast.team_ratings x WHERE x.team_uid = r.team_uid AND x.model_version = r.model_version)
+ORDER BY rating DESC LIMIT 1"""
+tool = { name = "team_rating", get = "teams.0.rating" }
+
+[[case]]
+id = "england-rating-rank"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "What is England's ODI rating in the predictor?"
+[[case.expect.facts]]
+label = "rating"
+kind = "number"
+decimals = 0
+sql = """
+SELECT rating FROM forecast.team_ratings r JOIN forecast.team_identities USING (team_uid)
+WHERE model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1)
+AND team_uid = 'england-men'
+AND as_of_date = (SELECT MAX(as_of_date) FROM forecast.team_ratings x WHERE x.team_uid = r.team_uid AND x.model_version = r.model_version)
+ORDER BY rating DESC LIMIT 1"""
+tool = { name = "team_rating", args = { team = "england-men" }, get = "team.rating" }
+
+[[case]]
+id = "south-africa-bangladesh-ratings"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "What are the current ODI ratings of South Africa and Bangladesh in the predictor? Give them in that order."
+[[case.expect.facts]]
+label = "South Africa"
+kind = "number"
+decimals = 0
+sql = """
+SELECT rating FROM forecast.team_ratings r JOIN forecast.team_identities USING (team_uid)
+WHERE model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1)
+AND team_uid = 'south-africa-men'
+AND as_of_date = (SELECT MAX(as_of_date) FROM forecast.team_ratings x WHERE x.team_uid = r.team_uid AND x.model_version = r.model_version)
+ORDER BY rating DESC LIMIT 1"""
+tool = { name = "team_rating", args = { team = "south-africa-men" }, get = "team.rating" }
+[[case.expect.facts]]
+label = "Bangladesh"
+kind = "number"
+decimals = 0
+sql = """
+SELECT rating FROM forecast.team_ratings r JOIN forecast.team_identities USING (team_uid)
+WHERE model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1)
+AND team_uid = 'bangladesh-men'
+AND as_of_date = (SELECT MAX(as_of_date) FROM forecast.team_ratings x WHERE x.team_uid = r.team_uid AND x.model_version = r.model_version)
+ORDER BY rating DESC LIMIT 1"""
+tool = { name = "team_rating", args = { team = "bangladesh-men" }, get = "team.rating" }
+
+[[case]]
+id = "predictor-accuracy-odis"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+core = true
+ask = "How often has the predictor picked the winner in ODIs since 2019?"
+[[case.expect.facts]]
+label = "percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * json_extract(j, '$.backtest.test_a.elo.accuracy') FROM (SELECT replace(params_json, 'NaN', 'null') AS j FROM forecast.model_versions
+WHERE model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1))"""
+tool = { name = "predictor_info", get = "odis_since_2019.picked_the_winner_pct" }
+
+[[case]]
+id = "predictor-2023-favorite"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+note = "The favorite lost the final: India's chance is the wrong number to give."
+ask = "Who was the model's favorite before the 2023 World Cup, and what chance did it give the team that won?"
+[[case.expect.facts]]
+label = "favorite"
+kind = "team"
+sql = """
+SELECT (SELECT json_extract(t.value, '$.team') FROM json_each(j, '$.backtest.test_c.wc2023.teams') t ORDER BY json_extract(t.value, '$.p_champion') DESC LIMIT 1) FROM (SELECT replace(params_json, 'NaN', 'null') AS j FROM forecast.model_versions
+WHERE model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1))"""
+tool = { name = "predictor_info", get = "whole_tournaments[world_cup=2023].model_favorite.team" }
+[[case.expect.facts]]
+label = "champion's chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * json_extract(j, '$.backtest.test_c.wc2023.p_champion') FROM (SELECT replace(params_json, 'NaN', 'null') AS j FROM forecast.model_versions
+WHERE model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1))"""
+tool = { name = "predictor_info", get = "whole_tournaments[world_cup=2023].champion_chance_before_pct" }
+
+[[case]]
+id = "predictor-calibration"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+ask = "When the predictor has given a team about a 75% chance in past ODIs, how often did that team actually win?"
+[[case.expect.facts]]
+label = "percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * observed FROM forecast.reliability_bins WHERE test = 'test_a' AND model = 'elo' AND bin = '0.7-0.8'
+AND model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1)"""
+tool = { name = "predictor_info", get = "calibration.2.actually_won_pct" }
+
+[[case]]
+id = "number-of-simulations"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+ask = "How many simulated tournaments is the World Cup forecast based on?"
+[[case.expect.facts]]
+label = "simulations"
+kind = "number"
+sql = """
+SELECT n_simulations FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", get = "simulations" }
+
+[[case]]
+id = "india-v-pakistan-date"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+core = true
+ask = "When do India play Pakistan in the group stage of the 2027 World Cup?"
+[[case.expect.facts]]
+label = "date"
+kind = "date"
+sql = """
+SELECT json_extract(f.value, '$.date') FROM forecast.meta m, json_each(m.value) f
+WHERE m.key = 'fixtures:wc2027' AND json_extract(f.value, '$.slot1') IN ('India', 'Pakistan') AND json_extract(f.value, '$.slot2') IN ('India', 'Pakistan')"""
+tool = { name = "fixtures", args = { team = "india-men" }, get = "fixtures.1.date" }
+
+[[case]]
+id = "australia-v-india-chances"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "What is Australia's chance of beating India in their 2027 World Cup group match?"
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * CASE team1 WHEN 'Australia' THEN p_team1 ELSE p_team2 END FROM forecast.forecast_fixtures
+WHERE team1 IN ('Australia', 'India') AND team2 IN ('Australia', 'India') ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "fixtures", args = { team = "australia-men" }, get = "fixtures[date=2027-10-07].chances_pct.Australia" }
+
+[[case]]
+id = "england-first-opponent"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who are England's first opponents at the 2027 World Cup, and on what date?"
+[[case.expect.facts]]
+label = "opponent"
+kind = "team"
+sql = """
+SELECT CASE json_extract(f.value, '$.slot1') WHEN 'England' THEN json_extract(f.value, '$.slot2') ELSE json_extract(f.value, '$.slot1') END
+FROM forecast.meta m, json_each(m.value) f WHERE m.key = 'fixtures:wc2027'
+AND 'England' IN (json_extract(f.value, '$.slot1'), json_extract(f.value, '$.slot2')) ORDER BY json_extract(f.value, '$.date') LIMIT 1"""
+tool = { name = "fixtures", args = { team = "england-men" }, get = "fixtures.0.team1" }
+[[case.expect.facts]]
+label = "date"
+kind = "date"
+sql = """
+SELECT json_extract(f.value, '$.date') FROM forecast.meta m, json_each(m.value) f WHERE m.key = 'fixtures:wc2027'
+AND 'England' IN (json_extract(f.value, '$.slot1'), json_extract(f.value, '$.slot2')) ORDER BY 1 LIMIT 1"""
+tool = { name = "fixtures", args = { team = "england-men" }, get = "fixtures.0.date" }
+
+[[case]]
+id = "afghanistan-win-chance"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+note = "Afghanistan's men are in the predictor but not in the match statistics."
+ask = "What chance does Afghanistan have of winning the 2027 World Cup?"
+[[case.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'afghanistan-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "afghanistan-men" }, get = "chances_pct.Win the World Cup" }
