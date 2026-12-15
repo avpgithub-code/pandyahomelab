@@ -59,7 +59,7 @@ native mobile app (the pages are responsive instead) · scraped commentary or im
 | Afghanistan gap distorts the predictor | Disclosed manual starting rating; sensitivity shown |
 | NAS capacity (no AVX, ~7 GB RAM free) | 2 always-on containers; batch jobs run and exit; no local LLM on the NAS |
 | LLM cost or abuse on a public endpoint | Prepaid credits, daily cap, server-side rate limits, read-only DB, kill switch |
-| Cricsheet match-file licence not explicit | Email Cricsheet (owner TODO) before publishing any dataset |
+| Cricsheet license terms on anything published | Settled 2026-10-07: match data is ODC-BY 1.0. Credit Cricsheet, name the license and keep its notices on any dataset |
 | World Cup format/fixtures may differ from assumptions | Simulator reads the format from config; verify when the ICC publishes |
 
 ## 8. Review decisions (2026-10-05)
