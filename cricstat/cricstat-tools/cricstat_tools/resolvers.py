@@ -6,7 +6,7 @@ from typing_extensions import Annotated, Literal
 
 from cricstat_tools.client import ApiClient
 from cricstat_tools.registry import Args, Tool
-from cricstat_tools.result import ToolResult, fit
+from cricstat_tools.result import ToolError, ToolResult, fit
 
 # % and _ are wildcards in the API's search, so they never reach it.
 Name = Annotated[str, Field(min_length=2, max_length=60, pattern=r"^[^%_]+$")]
@@ -80,13 +80,32 @@ def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     return _candidates(pool, meta)
 
 
+def _rated_only(client: ApiClient, args: ResolveTeamArgs) -> Optional[ToolResult]:
+    """Afghanistan men are in the predictor but not in the match data, so search can't find them."""
+    if args.gender == "female":
+        return None
+    try:
+        rows, meta = client.get("/v1/ratings", scope="ODI", gender="male")
+    except ToolError:
+        return None
+    for r in rows:
+        if r["slug"] is None and r["team"].lower() == args.name.lower():
+            return ToolResult(status="ok", meta=meta, data={
+                "team": {"slug": r["team_uid"], "name": r["team"], "gender": "male",
+                         "team_type": "international", "matches": 0},
+                "alternatives": [],
+                "note": "Only forecast, team_rating and fixtures know this team; its matches and "
+                        "players are not in the statistics."})
+    return None
+
+
 def resolve_team(client: ApiClient, args: ResolveTeamArgs) -> ToolResult:
     found, meta = client.get("/v1/search", q=args.name, type="team", gender=args.gender,
                              limit=SEARCH_LIMIT)
     rows = [{k: t[k] for k in ("slug", "name", "gender", "team_type", "matches")}
             for t in found["teams"]]
     if not rows:
-        return ToolResult(status="not_found", meta=meta, data={
+        return _rated_only(client, args) or ToolResult(status="not_found", meta=meta, data={
             "reason": "No team matches %r. Use the full name, not a short form (for example "
                       "'United States of America', not 'USA')." % args.name})
     q = args.name.lower()

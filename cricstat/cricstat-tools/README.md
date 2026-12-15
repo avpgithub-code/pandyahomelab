@@ -23,6 +23,14 @@ TOOLS.call(api, "resolve_player", {"name": "Kohli"}) # → ToolResult(status, da
 |---|---|
 | `resolve_player(name, gender?, team?)` | A `player_id`, or candidates to ask about |
 | `resolve_team(name, gender?)` | A team slug, or candidates to ask about |
+| `forecast(team?)` | World Cup 2027 chances by stage, and what moved them; or the favorites |
+| `team_rating(team?, history?)` | Elo rating and rank, and the rating after recent matches |
+| `predictor_info()` | How the predictor works and how accurate it was |
+| `fixtures(team?, limit?)` | Upcoming World Cup matches, with each side's chances |
+
+The predictor tools cover men's ODI teams only. Chances are in percent; one below 0.1 is given as `"<0.1"`.
+Afghanistan's men are in the predictor but not in the match statistics, so `resolve_team` finds them through the
+ratings and says which tools know them.
 
 **When a name is clear enough:** the best-known player is chosen only with at least 100 matches and five times as many
 as the next candidate. "Kohli" gives Virat Kohli (842 matches against 41); "Curran" asks. Other players the name could

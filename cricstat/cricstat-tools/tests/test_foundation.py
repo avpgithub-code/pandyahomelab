@@ -67,10 +67,11 @@ def test_fit():
 
 def test_schemas():
     schemas = {s["name"]: s for s in TOOLS.schemas()}
-    assert set(schemas) == {"resolve_player", "resolve_team"}
+    assert set(schemas) == {"resolve_player", "resolve_team", "forecast", "team_rating",
+                            "predictor_info", "fixtures"}
     for s in schemas.values():
         assert s["description"] and s["input_schema"]["additionalProperties"] is False
-        assert s["input_schema"]["required"] == ["name"]
+    assert schemas["resolve_team"]["input_schema"]["required"] == ["name"]
 
 
 def test_registry_guards():
