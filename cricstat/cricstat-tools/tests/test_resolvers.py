@@ -1,0 +1,122 @@
+import httpx
+import pytest
+
+from cricstat_tools import TOOLS, ApiClient
+
+
+def call(api, tool, **args):
+    return TOOLS.call(api, tool, args)
+
+
+# ── Against the real API ──
+def test_player_found(api):
+    r = call(api, "resolve_player", name=" kohli ")
+    assert r.status == "ok" and not r.truncated
+    assert r.data["player"]["name"] == "V Kohli" and r.data["player"]["team"] == "India"
+    assert r.data["alternatives"] == []
+    assert r.meta["data_as_of"] and r.meta["attribution"]
+
+
+def test_found_id_works_in_the_api(api):
+    pid = call(api, "resolve_player", name="V Kohli").data["player"]["player_id"]
+    assert api.get("/v1/players/%s/career" % pid, scope="ODI").data["player"]["player_id"] == pid
+
+
+def test_player_ambiguous(api):
+    # The fixture ids come from the first four letters, so "IndM n" is one man, "IndW n" one woman.
+    r = call(api, "resolve_player", name="Ind")
+    assert r.status == "ambiguous" and not r.truncated
+    assert {p["gender"] for p in r.data["candidates"]} == {"male", "female"}
+
+
+def test_player_not_found(api):
+    r = call(api, "resolve_player", name="Kholi")
+    assert r.status == "not_found" and "Kholi" in r.data["reason"] and r.meta
+
+
+def test_gender_reaches_the_api(api):
+    assert call(api, "resolve_player", name="IndW", gender="female").status == "ok"
+    assert call(api, "resolve_player", name="IndW", gender="male").status == "not_found"
+
+
+def test_team_needs_gender_when_both_exist(api):
+    r = call(api, "resolve_team", name="india")
+    assert r.status == "ambiguous"
+    assert {t["slug"] for t in r.data["candidates"]} == {"india-men", "india-women"}
+    r = call(api, "resolve_team", name="india", gender="female")
+    assert r.status == "ok" and r.data["team"]["slug"] == "india-women"
+
+
+def test_team_not_found(api):
+    assert call(api, "resolve_team", name="USA").status == "not_found"
+
+
+# ── Choosing between candidates, with names and figures from the real data ──
+def search(players=(), teams=()):
+    def reply(request):
+        return httpx.Response(200, json={"meta": {"build_id": 1}, "data": {
+            "players": [{"player_id": "%08x" % i, "name": n, "full_name": n, "match": m,
+                         "gender": "male", "main_team": t, "matches": c, "years": "2008–2026"}
+                        for i, (n, t, c, m) in enumerate(players)],
+            "teams": [{"slug": s, "name": n, "gender": "male", "team_type": "club", "matches": c}
+                      for s, n, c in teams]}})
+    return ApiClient(http=httpx.Client(transport=httpx.MockTransport(reply),
+                                       base_url="http://api"))
+
+
+WORD = "word starts with"
+
+
+@pytest.mark.parametrize("name, players, chosen", [
+    ("Kohli", [("Virat Kohli", "India", 842, WORD), ("A Kohli", "Germany", 41, WORD)],
+     "Virat Kohli"),
+    ("Curran", [("Sam Curran", "England", 509, WORD), ("Tom Curran", "England", 426, WORD)], None),
+    ("Babar", [("Babar Azam", "Pakistan", 526, "starts with"),
+               ("Babar Hayat", "Hong Kong", 177, "starts with")], None),
+    # An exact match beats a better-known partial one.
+    ("Ben Stokes", [("Ben Stokes", "England", 10, "exact"),
+                    ("Ben Stokes-Smith", "England", 900, "starts with")], "Ben Stokes"),
+    # 20 v 2 is five times as many, but neither is well known.
+    ("Rao", [("A Rao", "India", 20, WORD), ("B Rao", "India", 2, WORD)], None),
+    ("oot", [("Joe Root", "England", 517, "contains")], None),
+])
+def test_clear_choice_or_ask(name, players, chosen):
+    r = call(search(players), "resolve_player", name=name)
+    if chosen:
+        assert r.status == "ok" and r.data["player"]["name"] == chosen
+        assert len(r.data["alternatives"]) == 1
+    else:
+        assert r.status == "ambiguous" and len(r.data["candidates"]) == len(players)
+
+
+def test_team_narrows_or_says_so():
+    players = [("Sam Curran", "England", 509, WORD), ("Ben Curran", "Zimbabwe", 83, WORD)]
+    r = call(search(players), "resolve_player", name="Curran", team="zimbabwe")
+    assert r.status == "ok" and r.data["player"]["name"] == "Ben Curran"
+    r = call(search(players), "resolve_player", name="Curran", team="India")
+    assert r.status == "not_found" and "India" in r.data["reason"]
+    assert len(r.data["candidates"]) == 2
+
+
+def test_long_candidate_lists_are_cut():
+    r = call(search([("P%d Khan" % i, "India", 90, WORD) for i in range(50)]), "resolve_player",
+             name="Khan")
+    assert r.status == "ambiguous" and r.truncated and len(r.data["candidates"]) == 8
+
+
+def test_mumbai_asks():
+    teams = [("mumbai-indians-men", "Mumbai Indians", 291), ("mumbai-men", "Mumbai", 65)]
+    r = call(search(teams=teams), "resolve_team", name="Mumbai")
+    assert r.status == "ambiguous"
+    assert [t["slug"] for t in r.data["candidates"]] == ["mumbai-men", "mumbai-indians-men"]
+
+
+@pytest.mark.parametrize("args", [
+    {}, {"name": "x"}, {"name": "  "}, {"name": "%%"}, {"name": "K" * 61},
+    {"name": "Kohli", "gender": "men"}, {"name": "Kohli", "phase": "death"}])
+def test_bad_arguments_never_reach_the_api(args):
+    def fail(request):
+        raise AssertionError("request sent")
+    api = ApiClient(http=httpx.Client(transport=httpx.MockTransport(fail), base_url="http://api"))
+    r = TOOLS.call(api, "resolve_player", args)
+    assert r.status == "unsupported" and r.data["reason"]

@@ -13,7 +13,8 @@ cricstat/
 ├── cricstat-pipeline/             ingest (done) + build (P0) — batch
 ├── cricstat-api/                  FastAPI, GET-only, reads serving DB read-only                ← P0
 ├── cricstat-models/               Elo / ML / DL predictor, sequence model; logs to ml-mlflow    ← P1
-├── cricstat-agent/                LangGraph agent, SSE, tools → cricstat-api                    ← P4
+├── cricstat-tools/                typed tools → cricstat-api; a library shared by agent, MCP, evals  ← P2
+├── cricstat-agent/                LangGraph agent, SSE, uses cricstat-tools                    ← P4
 ├── cricstat-mcp/                  MCP server over the same tools                               ← P6
 ├── data/  logs/                   runtime only (gitignored)
 deployment/cricstat/               docker-compose.yml (draft committed), .env.example, .env (gitignored, 600)

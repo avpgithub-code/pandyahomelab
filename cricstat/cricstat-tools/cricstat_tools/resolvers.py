@@ -1,0 +1,114 @@
+"""Names → ids. The only tools that accept a name (F5 §6.1)."""
+from typing import List, Optional
+
+from pydantic import Field
+from typing_extensions import Annotated, Literal
+
+from cricstat_tools.client import ApiClient
+from cricstat_tools.registry import Args, Tool
+from cricstat_tools.result import ToolResult, fit
+
+# % and _ are wildcards in the API's search, so they never reach it.
+Name = Annotated[str, Field(min_length=2, max_length=60, pattern=r"^[^%_]+$")]
+Gender = Literal["male", "female"]
+
+SEARCH_LIMIT = 50        # the API's maximum: filter here, then show a few
+MAX_CANDIDATES = 8
+
+# One name, several players: take the best known only when nobody else comes close. From real
+# names (2026-12): "Kohli" 842 matches v 41 → Virat; "Curran" 509 v 426 and "Babar" 526 v 177 → ask.
+CLEAR_MATCHES, CLEAR_RATIO = 100, 5
+
+
+class ResolvePlayerArgs(Args):
+    name: Name = Field(description="The player's name as the visitor wrote it, e.g. 'Kohli'.")
+    gender: Optional[Gender] = Field(None, description="Only if the visitor made it clear.")
+    team: Optional[str] = Field(
+        None, min_length=2, max_length=60,
+        description="The player's national team, e.g. 'India', only if the visitor gave it.")
+
+
+class ResolveTeamArgs(Args):
+    name: Name = Field(description="The team's full name, e.g. 'India' or 'Mumbai Indians'.")
+    gender: Optional[Gender] = Field(None, description="Only if the visitor made it clear.")
+
+
+def _candidates(rows: List[dict], meta: dict, status: str = "ambiguous",
+                reason: Optional[str] = None) -> ToolResult:
+    kept, cut = fit(rows, MAX_CANDIDATES)
+    data = {"candidates": kept}
+    if reason:
+        data["reason"] = reason
+    return ToolResult(status=status, data=data, meta=meta, truncated=cut)
+
+
+def _found(key: str, rows: List[dict], chosen: dict, meta: dict) -> ToolResult:
+    """The answer, plus who else the name could have meant, so the choice can be shown."""
+    others, cut = fit([r for r in rows if r is not chosen], 3)
+    return ToolResult(status="ok", data={key: chosen, "alternatives": others}, meta=meta,
+                      truncated=cut)
+
+
+def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
+    found, meta = client.get("/v1/search", q=args.name, type="player", gender=args.gender,
+                             limit=SEARCH_LIMIT)
+    # The closest kind of match wins: exact, then a name or surname starting with it, then the rest.
+    tier = {"exact": 0, "starts with": 1, "word starts with": 1}
+    ranked = [(tier.get(p["match"], 2),
+               {"player_id": p["player_id"], "name": p["full_name"] or p["name"],
+                "gender": p["gender"], "team": p["main_team"], "matches": p["matches"],
+                "years": p["years"]}) for p in found["players"]]
+    if not ranked:
+        return ToolResult(status="not_found", meta=meta, data={
+            "reason": "No player matches %r. Check the spelling or try the surname." % args.name})
+    if args.team:
+        in_team = [(t, p) for t, p in ranked
+                   if (p["team"] or "").lower() == args.team.lower()]
+        if not in_team:
+            return _candidates([p for _, p in ranked], meta, "not_found",
+                               "Nobody matching %r has %r as their main team in this data. "
+                               "Players with that name are listed." % (args.name, args.team))
+        ranked = in_team
+    best = min(t for t, _ in ranked)
+    rows = [p for _, p in ranked]
+    pool = sorted((p for t, p in ranked if t == best), key=lambda p: -p["matches"])
+    clear = len(pool) == 1 or (pool[0]["matches"] >= CLEAR_MATCHES
+                               and pool[0]["matches"] >= CLEAR_RATIO * pool[1]["matches"])
+    # A match in the middle of a word ("oot" → Root) is a guess, so it is always confirmed.
+    if clear and best < 2:
+        return _found("player", rows, pool[0], meta)
+    return _candidates(pool, meta)
+
+
+def resolve_team(client: ApiClient, args: ResolveTeamArgs) -> ToolResult:
+    found, meta = client.get("/v1/search", q=args.name, type="team", gender=args.gender,
+                             limit=SEARCH_LIMIT)
+    rows = [{k: t[k] for k in ("slug", "name", "gender", "team_type", "matches")}
+            for t in found["teams"]]
+    if not rows:
+        return ToolResult(status="not_found", meta=meta, data={
+            "reason": "No team matches %r. Use the full name, not a short form (for example "
+                      "'United States of America', not 'USA')." % args.name})
+    q = args.name.lower()
+    exact = [t for t in rows if t["name"].lower() == q]
+    if not exact:
+        return _found("team", rows, rows[0], meta) if len(rows) == 1 else _candidates(rows, meta)
+    # "Mumbai" is a state side, but Mumbai Indians play far more matches: worth asking.
+    bigger = [t for t in rows if t not in exact and t["name"].lower().startswith(q)
+              and t["matches"] > max(e["matches"] for e in exact)]
+    if len(exact) == 1 and not bigger:
+        return _found("team", rows, exact[0], meta)
+    return _candidates(exact + bigger, meta)
+
+
+RESOLVE_PLAYER = Tool(
+    "resolve_player",
+    "Find a cricketer's player_id from a name. Call this before any tool that needs a player_id. "
+    "If the status is 'ambiguous', ask the visitor which candidate they mean.",
+    ResolvePlayerArgs, resolve_player)
+
+RESOLVE_TEAM = Tool(
+    "resolve_team",
+    "Find a team's slug from its name. Call this before any tool that needs a team. Most "
+    "countries have a men's and a women's team: if the status is 'ambiguous', ask which one.",
+    ResolveTeamArgs, resolve_team)

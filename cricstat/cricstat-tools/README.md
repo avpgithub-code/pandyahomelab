@@ -1,0 +1,40 @@
+# cricstat-tools
+
+Typed tools over `cricstat-api` for Ask the Analyst. The contract is [F5 §6](../docs/F5-api-contract.md).
+
+This is a library, not a service: no container, no port. It is its own package because the agent, the MCP server and
+the eval harness all use the same tools, and it imports no agent framework.
+
+```python
+from cricstat_tools import TOOLS, ApiClient
+
+api = ApiClient()                                    # or ApiClient(http=<any httpx client>)
+TOOLS.schemas()                                      # name, description, input_schema for an LLM or MCP
+TOOLS.call(api, "resolve_player", {"name": "Kohli"}) # → ToolResult(status, data, meta, truncated)
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `CRICSTAT_API_URL` | `http://cricstat-api:8000` | The API's base URL |
+| `CRICSTAT_API_TIMEOUT` | `12` | Seconds per request. Requests that time out or get a 503 are tried twice |
+
+## Tools
+| Tool | Gives |
+|---|---|
+| `resolve_player(name, gender?, team?)` | A `player_id`, or candidates to ask about |
+| `resolve_team(name, gender?)` | A team slug, or candidates to ask about |
+
+**When a name is clear enough:** the best-known player is chosen only with at least 100 matches and five times as many
+as the next candidate. "Kohli" gives Virat Kohli (842 matches against 41); "Curran" asks. Other players the name could
+mean come back as `alternatives`. Short forms such as "USA" or "RCB" are not recognized yet.
+
+## Adding a tool
+Subclass `Args` for the inputs, write `run(client, args) -> ToolResult`, and add the `Tool` to `TOOLS` in
+`cricstat_tools/__init__.py`. Use `fit()` for lists: a result over 6 KB raises an error.
+
+## Tests
+```
+python -m pip install -r requirements-dev.txt
+ruff check . && python -m pytest -q
+```
+They run against the real `cricstat-api` code, in-process, on that service's fixture database. No network.
