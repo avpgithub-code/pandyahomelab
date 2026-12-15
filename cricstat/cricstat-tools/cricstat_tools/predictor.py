@@ -3,10 +3,9 @@ up to 30 KB, so each tool keeps what a visitor would ask about. Chances are give
 from typing import Any, Dict, List, Optional, Union
 
 from pydantic import Field
-from typing_extensions import Annotated
 
 from cricstat_tools.client import ApiClient
-from cricstat_tools.registry import Args, Tool
+from cricstat_tools.registry import TEAM, Args, TeamSlug, Tool
 from cricstat_tools.result import ToolError, ToolResult, fit
 
 FORECAST = "/v1/forecasts/wc-2027"
@@ -16,9 +15,6 @@ HISTORY_SHOWN = 10
 # With 50,000 simulations, two runs on the same results typically differ by up to about 0.25 points,
 # so moves smaller than this are mostly noise.
 MIN_CHANGE_PTS = 0.5
-
-TeamSlug = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=80)]
-TEAM = "Team slug from resolve_team, e.g. 'india-men'."
 
 
 def pct(p: Optional[float]) -> Union[None, float, str]:

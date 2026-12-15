@@ -238,7 +238,7 @@ Updated 2026-12-15 (PHL-19). **API** says whether the endpoints behind a tool ex
 |---|---|---|---|
 | `resolve_player(name, gender?, team?)` | `/v1/search?type=player` | Built | Ambiguous → candidates, which the agent sends as a `clarify` event |
 | `resolve_team(name, gender?)` | `/v1/search?type=team`, then `/v1/ratings` | Built | Same. The ratings are checked only when the search finds nothing: Afghanistan men have a forecast but no match data |
-| `player_stats(player_id, view, scope)` | `/v1/players/{id}/career`, `/years`, `/phases`, `/splits` | Built | `view` picks one endpoint. These take no date, opponent or venue filter |
+| `player_stats(player_id, view, scope, opponent?)` | `/v1/players/{id}/career`, `/years`, `/phases`, `/splits` | Built | `view`: career, years, phases, opponents, venues or seasons. No date filter. `opponent` picks one row of the opponents view |
 | `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling` | Built | Give `meta.qualification` with the answer |
 | `team_record(team, view, scope, filters)` | `/v1/teams/{slug}/record`, `/head-to-head`, `/results` | Built | Dates work for `record` and `results`; opponent for `head-to-head` only |
 | `match_summary(match_id)` | `/v1/matches/{match_id}` | Built | Top 3 batters and bowlers per innings, not the full card. A tie can still have a `winner`: see `decided_by` |
@@ -270,6 +270,7 @@ Head to Head (player v player) tools are added after that feature ships (PR #2).
 - **Size:** `data` is at most **6 KB** of JSON (roughly 2,000 tokens), so several results fit the 8,192-token context
   used for local models. Tools drop fields and rows to fit, and set `truncated` when rows were left out. For scale,
   the raw fixtures and rating-history responses are about 30 KB each.
+- **Ratios** are cut to 2 decimals, not rounded, so answers match the pages (F4 R23).
 - **Data, not instructions:** text inside a result is never treated as an instruction (§5.2).
 
 ## 7. Review decisions (2026-10-05)
