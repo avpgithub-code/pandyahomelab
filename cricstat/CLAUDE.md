@@ -14,7 +14,7 @@ country stats, player profiles, an ODI World Cup 2027 winner predictor (live-upd
 ## Data sources (decided)
 | Source | Use | Access | License / terms |
 |---|---|---|---|
-| Cricsheet (cricsheet.org) | Primary: ball-by-ball match data | Bulk zip downloads, no API, no key | ODC-BY 1.0 stated on Register page; match-file license not explicitly stated (third parties cite ODC-BY / CC BY 3.0). Attribution required. |
+| Cricsheet (cricsheet.org) | Primary: ball-by-ball match data | Bulk zip downloads, no API, no key | ODC-BY 1.0, for match data since 2026-10-07 (cricsheet.org/licensing; the XML files alone are CC BY 4.0). Attribution required; anything published from the data must name its license and keep its notices. |
 | Cricsheet Register (people.csv) | Player identity + cross-site IDs (incl. Cricinfo ID) | Download | ODC-BY 1.0 |
 | Wikidata | Player bio metadata (DOB, birthplace, country, image) | SPARQL: https://query.wikidata.org/sparql (no key) | CC0 |
 | CricketData.org (CricAPI) | Optional: live scores / player profiles demo | REST API, free tier 100 calls/day | Provider terms |
@@ -54,7 +54,7 @@ P2697 (ESPNcricinfo player ID) -> Wikidata item -> P569 DOB, P19 birthplace, P15
 
 ## Attribution (required on site + README)
 "Match data from Cricsheet (cricsheet.org), used under the Open Data Commons Attribution License 1.0."
-Do not imply Cricsheet endorsement. TODO (user): email Cricsheet to confirm match-file license; keep reply in docs/.
+Do not imply Cricsheet endorsement. Match-file license confirmed 2026-12-15: cricsheet.org/article/licensing-and-venues-registry/.
 
 ## Location and hosting (decided 2026-10-05)
 - Code lives **inside the pandya-homelab monorepo** at `/volume1/pandya-homelab/cricstat/` (ADR-008: one repo).
@@ -171,7 +171,7 @@ Build steps added 2026-10-06 (verified with synoschedtask; image 52d427de deploy
   total and also charged to the bowler's runs_conceded (F4 R4); the venue map draft is accepted (France for New Caledonia,
   Colombia for Bogotá).
 - **Source issue found:** 10 Cricsheet ids are shared by a man and a woman (Register merges, e.g. 764f35d8 "N Sharma":
-  UAE women + Middlesex men). The build gives each id its majority gender and warns. Add these to the Cricsheet email.
+  UAE women + Middlesex men). The build gives each id its majority gender and warns. Worth reporting to Cricsheet.
 - Gotchas: pytest and ruff silently skip any folder named `build/` (tests live in `tests/serving/`); a long reader of
   raw.sqlite blocks the ingest writer in DELETE mode, so build always runs after ingest, never alongside;
   `/var/tmp` is on DSM's 2.3 GB root fs, so the build uses `temp_store=MEMORY`.
@@ -597,7 +597,7 @@ Build steps added 2026-10-06 (verified with synoschedtask; image 52d427de deploy
   `cd-pull.sh` (schema changes: `CRICSTAT_SERVICES=cricstat-pipeline` first, build, then the API). Docker via
   `sudo -n docker`. Never `docker compose build` the cricstat images on the NAS. Page work goes in
   `cricstat/tools/staging/web/` (cricstat/web is live) and `website/` changes are staged in `cricstat/tools/staging/`.
-- **Owner TODOs:** (1) email Cricsheet to confirm the match-file licence (mention the `playeer_out` typo in match
-  1410291 and the 10 man/woman shared Register ids under P0.1) and file the reply in `docs/`; (2) set up a Console
+- **Owner TODOs:** (1) optional: report the `playeer_out` typo in match 1410291 and the 10 man/woman shared
+  Register ids (under P0.1) to Cricsheet (the match-file license is settled: ODC-BY 1.0); (2) set up a Console
   API workspace with prepaid credits and no auto-reload before P4; (3) watch Search Console (Pages, Sitemaps, Queries).
 - Wireframe source is copied in `docs/wireframes/`. The canvas at the F2 link is the editable master.
