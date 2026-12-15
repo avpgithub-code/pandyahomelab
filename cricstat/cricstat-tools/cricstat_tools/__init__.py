@@ -5,8 +5,9 @@ from cricstat_tools.predictor import FIXTURES, FORECAST_TOOL, PREDICTOR_INFO, TE
 from cricstat_tools.registry import Registry, Tool
 from cricstat_tools.resolvers import RESOLVE_PLAYER, RESOLVE_TEAM
 from cricstat_tools.result import ToolResult
+from cricstat_tools.stats import LEADERBOARD, MATCH_SUMMARY, PLAYER_STATS, TEAM_RECORD
 
 TOOLS = Registry([RESOLVE_PLAYER, RESOLVE_TEAM, FORECAST_TOOL, TEAM_RATING, PREDICTOR_INFO,
-                  FIXTURES])
+                  FIXTURES, PLAYER_STATS, LEADERBOARD, TEAM_RECORD, MATCH_SUMMARY])
 
 __all__ = ["TOOLS", "ApiClient", "Registry", "Tool", "ToolResult"]

@@ -2,6 +2,7 @@
 the actual cricstat-pipeline ingests them and builds the DB (subprocesses: the two services both
 have packages named shared/db_logic, so they can't share one interpreter). No network.
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -20,7 +21,8 @@ RUNS = [0, 1, 4, 0, 2, 6, 1, 0, 1, 0, 0, 3]          # repeating run pattern off
 
 
 def pid(name):
-    return name.encode().hex()[:8].ljust(8, "0")
+    """A different id for every name: "AusM 1" and "AusM 2" must not become one player."""
+    return hashlib.md5(name.encode()).hexdigest()[:8]
 
 
 def innings(team, batters, bowlers, fielder, overs, balls_per_over=6, wicket_every=17, seed=0):

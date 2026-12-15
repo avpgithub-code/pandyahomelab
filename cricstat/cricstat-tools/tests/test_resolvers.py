@@ -23,10 +23,9 @@ def test_found_id_works_in_the_api(api):
 
 
 def test_player_ambiguous(api):
-    # The fixture ids come from the first four letters, so "IndM n" is one man, "IndW n" one woman.
-    r = call(api, "resolve_player", name="Ind")
-    assert r.status == "ambiguous" and not r.truncated
-    assert {p["gender"] for p in r.data["candidates"]} == {"male", "female"}
+    r = call(api, "resolve_player", name="IndM")           # ten players: the first eight are shown
+    assert r.status == "ambiguous" and r.truncated
+    assert len({p["player_id"] for p in r.data["candidates"]}) == 8
 
 
 def test_player_not_found(api):
@@ -35,8 +34,8 @@ def test_player_not_found(api):
 
 
 def test_gender_reaches_the_api(api):
-    assert call(api, "resolve_player", name="IndW", gender="female").status == "ok"
-    assert call(api, "resolve_player", name="IndW", gender="male").status == "not_found"
+    assert call(api, "resolve_player", name="IndW 2", gender="female").status == "ok"
+    assert call(api, "resolve_player", name="IndW 2", gender="male").status == "not_found"
 
 
 def test_team_needs_gender_when_both_exist(api):

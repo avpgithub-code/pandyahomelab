@@ -27,6 +27,10 @@ TOOLS.call(api, "resolve_player", {"name": "Kohli"}) # → ToolResult(status, da
 | `team_rating(team?, history?)` | Elo rating and rank, and the rating after recent matches |
 | `predictor_info()` | How the predictor works and how accurate it was |
 | `fixtures(team?, limit?)` | Upcoming World Cup matches, with each side's chances |
+| `player_stats(player_id, view?, scope?, opponent?)` | Career totals, or figures by year, phase, opponent, venue or season |
+| `leaderboard(kind, metric, scope?, …filters)` | Ranked players, and the minimum needed to be listed |
+| `team_record(team, view?, scope?, …filters)` | Wins and losses, head-to-head, or recent results with match ids |
+| `match_summary(match_id)` | Result, toss, and each innings' score and top 3 players |
 
 The predictor tools cover men's ODI teams only. Chances are in percent; one below 0.1 is given as `"<0.1"`.
 Afghanistan's men are in the predictor but not in the match statistics, so `resolve_team` finds them through the
@@ -35,6 +39,10 @@ ratings and says which tools know them.
 **When a name is clear enough:** the best-known player is chosen only with at least 100 matches and five times as many
 as the next candidate. "Kohli" gives Virat Kohli (842 matches against 41); "Curran" asks. Other players the name could
 mean come back as `alternatives`. Short forms such as "USA" or "RCB" are not recognized yet.
+
+**Figures match the site:** ratios are cut to two decimals, not rounded (F4 R23). `player_stats` takes no dates, so
+"Kohli's ODI average since 2020" is `unsupported`. No tool finds a match by description: the agent lists a team's results
+for the date, then uses the `match_id`.
 
 ## Adding a tool
 Subclass `Args` for the inputs, write `run(client, args) -> ToolResult`, and add the `Tool` to `TOOLS` in

@@ -68,7 +68,8 @@ def test_fit():
 def test_schemas():
     schemas = {s["name"]: s for s in TOOLS.schemas()}
     assert set(schemas) == {"resolve_player", "resolve_team", "forecast", "team_rating",
-                            "predictor_info", "fixtures"}
+                            "predictor_info", "fixtures", "player_stats", "leaderboard",
+                            "team_record", "match_summary"}
     for s in schemas.values():
         assert s["description"] and s["input_schema"]["additionalProperties"] is False
     assert schemas["resolve_team"]["input_schema"]["required"] == ["name"]
