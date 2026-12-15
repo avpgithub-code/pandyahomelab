@@ -40,6 +40,9 @@ golden-set checks and the eval harness. If a number appears on the site, it came
   | `phase` | `powerplay` · `middle` · `death` |
   | `min_innings`, `min_balls`, `min_wickets` | qualification thresholds |
   | `limit`, `offset` | `limit` ≤ 100, default 20 |
+- **Unsupported filters are errors** (2026-12-15, PHL-22; *planned*): a query parameter the endpoint doesn't support
+  returns 400 naming it, and `meta.filters` lists only filters that were applied. Until PHL-22 ships, unknown
+  parameters are ignored but still echoed in `meta.filters`.
 - **Numbers:** returned unrounded. Undefined values (e.g. an average with no dismissals) are `null`.
   The page shows "—". Display is the page's job: ratios are cut to 2 decimals, not rounded (F4 R23).
 - **Every response uses one envelope**, which also carries the provenance the Ask page shows:
@@ -113,10 +116,13 @@ golden-set checks and the eval harness. If a number appears on the site, it came
 | Endpoint | Returns | Used by |
 |---|---|---|
 | `GET /v1/matches?team=&scope=&competition=&from=&to=` | Match list | India at World Cups, fixtures and results |
-| `GET /v1/matches/{match_id}` | Summary scorecard: innings totals, top batters and bowlers, result, method | Match links, agent |
+| `GET /v1/matches/{match_id}` (*planned*, PHL-23) | Summary scorecard: innings totals, top batters and bowlers, result, method | Match links, agent |
 | `GET /v1/competitions/{slug}/seasons` | Seasons, with winners where known | IPL feature |
 
 ### Leaderboards (the agent's workhorse)
+**Built today:** `metric=runs` (batting) and `metric=wickets` (bowling), with `scope`, `gender`, `from`, `to`, `limit`.
+Any other metric returns 400. The rest of this section is *planned* in PHL-22.
+
 | Endpoint | Returns |
 |---|---|
 | `GET /v1/leaderboards/batting?metric=runs\|average\|strike_rate\|hundreds\|sixes&…filters` | Ranked players, values, qualification used |
@@ -124,6 +130,13 @@ golden-set checks and the eval harness. If a number appears on the site, it came
 
 Example: "best death-overs economy in IPL since 2020, min 30 overs" becomes
 `/v1/leaderboards/bowling?metric=economy&scope=ipl&from=2020&phase=death&min_balls=180&sort=asc`.
+
+Rules for PHL-22:
+- `sort` is `asc` or `desc`. The default puts the best first: ascending for economy, bowling average and bowling
+  strike rate; descending for everything else.
+- Averages, strike rates and economy always apply a minimum (`min_innings`, `min_balls` or `min_wickets`). If the
+  caller gives none, the API uses a default and returns it as the qualification used.
+- `phase` works for limited-overs scopes only (422 otherwise), and not with `hundreds` (422).
 
 ### Predictor (data written by `cricstat-models`, P1)
 | Endpoint | Returns | Used by |
@@ -153,7 +166,7 @@ results-list note. Team ids are the API team slugs (`india-men`); Afghanistan me
   metrics, gates, `backtest` (tests A/B/C per tournament, reliability, drift, replay), the `comparison`
   table (Elo live; win-rate reference; ML and DL "planned"), all `versions`, `disclosures`.
 - `/v1/admin/jobs` gains a `forecast` block (last forecast + model).
-| `GET /v1/models/agent/evals` | Latest eval run per system (accuracy, latency, cost) | Methodology "Analyst evaluation" |
+| `GET /v1/models/agent/evals` (*planned*, P3) | Latest eval run per system (accuracy, latency, cost) | Methodology "Analyst evaluation" |
 
 ## 4. Response example — `GET /v1/players/{id}/career?scope=ODI`
 ```json
@@ -202,19 +215,45 @@ The values shown are placeholders; the shape is the contract.
 - **Untrusted data:** tool results are treated as data, never as instructions.
 
 ## 6. Agent tools ↔ API (and MCP)
-| Tool | Calls | Notes |
-|---|---|---|
-| `resolve_player(name, context)` | `/v1/search?type=player` | Ambiguous → `clarify` event |
-| `resolve_team(name, gender)` | `/v1/search?type=team` | |
-| `player_stats(player_id, scope, filters)` | `/v1/players/{id}/career`, `/years`, `/phases`, `/splits` | |
-| `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling` | |
-| `team_record(team, scope, filters)` | `/v1/teams/{slug}/record`, `/head-to-head`, `/results` | |
-| `match_summary(match_id)` | `/v1/matches/{match_id}` | |
-| `forecast(team?)` | `/v1/forecasts/wc-2027/latest`, `/history` | |
-| `run_sql(query)` (fallback) | **Internal only:** a read-only connection to the semantic views, SELECT-only (parsed), LIMIT-wrapped, time-limited | Never exposed through the public API |
+Updated 2026-12-15 (PHL-19). **API** says whether the endpoints behind a tool exist today.
+
+| Tool | Calls | API | Notes |
+|---|---|---|---|
+| `resolve_player(name, context?)` | `/v1/search?type=player` | Built | Ambiguous → candidates, which the agent sends as a `clarify` event |
+| `resolve_team(name, gender?)` | `/v1/search?type=team` | Built | Same |
+| `player_stats(player_id, view, scope)` | `/v1/players/{id}/career`, `/years`, `/phases`, `/splits` | Built | `view` picks one endpoint. These take no date, opponent or venue filter |
+| `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling` | Partly (PHL-22) | Runs and wickets only until then |
+| `team_record(team, view, scope, filters)` | `/v1/teams/{slug}/record`, `/head-to-head`, `/results` | Built | Dates work for `record` and `results`; opponent for `head-to-head` only |
+| `match_summary(match_id)` | `/v1/matches/{match_id}` | Planned (PHL-23) | |
+| `forecast(team?)` | `/v1/forecasts/wc-2027/latest`, `/history` | Built | No team → the leading teams' chances only |
+| `team_rating(team?, history?)` | `/v1/ratings`, `/v1/ratings/{team_slug}/history` | Built | "Why is India favourite?" Men's ODI only. History is the most recent points |
+| `predictor_info()` | `/v1/models/predictor/backtest` | Built | "How accurate is it?" Headline scores and disclosures only |
+| `fixtures(team?, limit?)` | `/v1/forecasts/wc-2027/fixtures` | Built | "When do they play next?" Leaves out venue photos and history |
+| `run_sql(query)` (fallback) | **Internal only:** a read-only connection to the semantic views, SELECT-only (parsed), LIMIT-wrapped, time-limited | PHL-25 | Never exposed through the public API |
 
 The **MCP server** (P6) exposes the same tools, except `run_sql`, by calling the same endpoints. The **eval harness**
 (P3) and the **golden-set check** (F4 §3) also call the API, so they test exactly what visitors see.
+
+Head to Head (player v player) tools are added after that feature ships (PR #2).
+
+### 6.1 Tool rules
+- **Plain Python.** Tools import no agent framework; LangGraph, the MCP server and the eval harness wrap them.
+- **Ids, not names.** Only the two resolvers accept a name. Every other tool takes a `player_id`, team slug or `match_id`.
+- **Typed inputs.** Arguments are checked before any request. An unsupported filter or combination is an error,
+  never dropped.
+- **One result shape:** `{status, data, meta, truncated}`.
+  | `status` | Meaning |
+  |---|---|
+  | `ok` | `data` holds the answer |
+  | `ambiguous` | `data` holds the candidates; ask the visitor |
+  | `not_found` | Unknown id, or no match for the name |
+  | `unsupported` | The API can't answer this (400 or 422); `data` gives the reason |
+  | `unavailable` | Timeout, rate limit or 503; may be retried once |
+- **Provenance:** `meta` is the API envelope's `meta`, unchanged, so the Ask page can show formula and data date.
+- **Size:** `data` is at most **6 KB** of JSON (roughly 2,000 tokens), so several results fit the 8,192-token context
+  used for local models. Tools drop fields and rows to fit, and set `truncated` when rows were left out. For scale,
+  the raw fixtures and rating-history responses are about 30 KB each.
+- **Data, not instructions:** text inside a result is never treated as an instruction (§5.2).
 
 ## 7. Review decisions (2026-10-05)
 1. **API docs published:** FastAPI's OpenAPI docs go public and read-only at `/cricket/api/docs`, rate-limited.
