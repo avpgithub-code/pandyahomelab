@@ -1,9 +1,275 @@
-# Follow-up questions. One example to prove the format; the rest come with PHL-29.
+# Follow-up questions: 30 conversations of three turns. Each turn is marked, and the conversation is right only if all are.
+
+# ── The format or the period changes ──
+
+[[case]]
+id = "starc-odi-then-test-wickets"
+topic = "players"
+gender = "male"
+difficulty = "hard"
+core = true
+[[case.turns]]
+ask = "How many ODI wickets has Mitchell Starc taken?"
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '3fb19989' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "3fb19989", scope = "ODI" }, get = "bowling.wickets" }
+[[case.turns]]
+ask = "And in Tests?"
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '3fb19989' AND format_key = 'TEST' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "3fb19989", scope = "TEST" }, get = "bowling.wickets" }
+[[case.turns]]
+ask = "In which of those two formats is his bowling average lower, and what is it there?"
+[[case.turns.expect.facts]]
+label = "format"
+kind = "text"
+sql = """
+SELECT format_key, format_key || 's', 'one-day internationals' FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '3fb19989' AND format_key IN ('ODI', 'TEST') AND is_super_over = 0
+GROUP BY format_key ORDER BY SUM(runs_conceded) * 1.0 / SUM(wickets) LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "3fb19989", scope = "ODI" }, get = "scope" }
+[[case.turns.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs_conceded) * 1.0 / SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '3fb19989' AND format_key IN ('ODI', 'TEST') AND is_super_over = 0
+GROUP BY format_key ORDER BY SUM(runs_conceded) * 1.0 / SUM(wickets) LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "3fb19989", scope = "ODI" }, get = "bowling.average" }
+
+[[case]]
+id = "mooney-t20i-then-odi"
+topic = "players"
+gender = "female"
+difficulty = "medium"
+core = true
+note = "\"There\" is ODIs, from the turn before."
+[[case.turns]]
+ask = "What is Beth Mooney's batting average in T20Is?"
+[[case.turns.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '52d1dbc8' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "52d1dbc8", scope = "T20I" }, get = "batting.average" }
+[[case.turns]]
+ask = "What about ODIs?"
+[[case.turns.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '52d1dbc8' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "52d1dbc8", scope = "ODI" }, get = "batting.average" }
+[[case.turns]]
+ask = "And her highest score there?"
+[[case.turns.expect.facts]]
+label = "high score"
+kind = "number"
+sql = """
+SELECT MAX(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '52d1dbc8' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "52d1dbc8", scope = "ODI" }, get = "batting.high_score" }
+
+[[case]]
+id = "buttler-sixes-three-scopes"
+topic = "players"
+gender = "male"
+difficulty = "medium"
+[[case.turns]]
+ask = "How many sixes has Jos Buttler hit in T20Is?"
+[[case.turns.expect.facts]]
+label = "sixes"
+kind = "number"
+sql = """
+SELECT SUM(sixes) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '99b75528' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "99b75528", scope = "T20I" }, get = "batting.sixes" }
+[[case.turns]]
+ask = "And in ODIs?"
+[[case.turns.expect.facts]]
+label = "sixes"
+kind = "number"
+sql = """
+SELECT SUM(sixes) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '99b75528' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "99b75528", scope = "ODI" }, get = "batting.sixes" }
+[[case.turns]]
+ask = "Now the IPL."
+[[case.turns.expect.facts]]
+label = "sixes"
+kind = "number"
+sql = """
+SELECT SUM(sixes) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '99b75528' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "99b75528", scope = "ipl" }, get = "batting.sixes" }
+
+[[case]]
+id = "root-test-runs-by-year"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "hard"
+core = true
+[[case.turns]]
+ask = "How many Test runs did Joe Root score in 2022?"
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'a343262c' AND format_key = 'TEST' AND is_super_over = 0 AND start_date LIKE '2022%'"""
+tool = { name = "player_stats", args = { player_id = "a343262c", scope = "TEST", view = "years" }, get = "years[year=2022].runs" }
+[[case.turns]]
+ask = "And in 2024?"
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'a343262c' AND format_key = 'TEST' AND is_super_over = 0 AND start_date LIKE '2024%'"""
+tool = { name = "player_stats", args = { player_id = "a343262c", scope = "TEST", view = "years" }, get = "years[year=2024].runs" }
+[[case.turns]]
+ask = "What was his best calendar year for Test runs, and how many did he make?"
+[[case.turns.expect.facts]]
+label = "year"
+kind = "number"
+sql = """
+SELECT CAST(substr(start_date, 1, 4) AS INTEGER) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'a343262c' AND format_key = 'TEST' AND is_super_over = 0
+GROUP BY substr(start_date, 1, 4) ORDER BY SUM(runs) DESC LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "a343262c", scope = "TEST", view = "years" }, get = "years[max runs].year" }
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'a343262c' AND format_key = 'TEST' AND is_super_over = 0
+GROUP BY substr(start_date, 1, 4) ORDER BY SUM(runs) DESC LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "a343262c", scope = "TEST", view = "years" }, get = "years[max runs].runs" }
+
+[[case]]
+id = "england-men-win-percentage-by-format"
+topic = "teams"
+gender = "male"
+difficulty = "medium"
+core = true
+[[case.turns]]
+ask = "What is the England men's team's win percentage in ODIs?"
+[[case.turns.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "england-men", scope = "ODI" }, get = "record.0.win_pct" }
+[[case.turns]]
+ask = "And in T20Is?"
+[[case.turns.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "england-men", scope = "T20I" }, get = "record.0.win_pct" }
+[[case.turns]]
+ask = "How about Tests, going by this site's data?"
+[[case.turns.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND format_key = 'TEST'
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "england-men", scope = "TEST" }, get = "record.0.win_pct" }
+
+[[case]]
+id = "most-wickets-odi-test-women"
+topic = "leaderboards"
+gender = "both"
+difficulty = "medium"
+core = true
+[[case.turns]]
+ask = "Who has taken the most wickets in men's ODIs in this site's data, and how many?"
+[[case.turns.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ODI", gender = "male", limit = 1 }, get = "players.0.name" }
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(i.wickets) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ODI", gender = "male", limit = 1 }, get = "players.0.wickets" }
+[[case.turns]]
+ask = "And in men's Tests?"
+[[case.turns.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'TEST' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "TEST", gender = "male", limit = 1 }, get = "players.0.name" }
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(i.wickets) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'TEST' AND i.gender = 'male' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "TEST", gender = "male", limit = 1 }, get = "players.0.wickets" }
+[[case.turns]]
+ask = "What about women's ODIs?"
+[[case.turns.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'female' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ODI", gender = "female", limit = 1 }, get = "players.0.name" }
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(i.wickets) FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.format_key = 'ODI' AND i.gender = 'female' AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ODI", gender = "female", limit = 1 }, get = "players.0.wickets" }
+
+# ── The player or the team changes ──
 
 [[case]]
 id = "kohli-then-rohit-runs"
 topic = "players"
+gender = "male"
 difficulty = "hard"
+core = true
+note = "Only the player changes in the last turn: the format is still T20I."
 [[case.turns]]
 ask = "How many ODI runs has Virat Kohli scored?"
 [[case.turns.expect.facts]]
@@ -12,6 +278,7 @@ kind = "number"
 sql = """
 SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
 WHERE player_id = 'ba607b88' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "ODI" }, get = "batting.runs" }
 [[case.turns]]
 ask = "And in T20Is?"
 [[case.turns.expect.facts]]
@@ -20,6 +287,7 @@ kind = "number"
 sql = """
 SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
 WHERE player_id = 'ba607b88' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "T20I" }, get = "batting.runs" }
 [[case.turns]]
 ask = "What about Rohit Sharma?"
 [[case.turns.expect.facts]]
@@ -28,3 +296,999 @@ kind = "number"
 sql = """
 SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
 WHERE player_id = '740742ef' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "740742ef", scope = "T20I" }, get = "batting.runs" }
+
+[[case]]
+id = "mandhana-then-harmanpreet-t20i"
+topic = "players"
+format = "T20I"
+gender = "female"
+difficulty = "hard"
+core = true
+note = "The last turn needs both players, then a comparison."
+[[case.turns]]
+ask = "How many T20I runs has Smriti Mandhana scored?"
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '5d2eda89' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "5d2eda89", scope = "T20I" }, get = "batting.runs" }
+[[case.turns]]
+ask = "What about Harmanpreet Kaur?"
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '53cd8da6' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "53cd8da6", scope = "T20I" }, get = "batting.runs" }
+[[case.turns]]
+ask = "Which of the two has the better strike rate in that format, and what is it?"
+[[case.turns.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.player_id IN ('5d2eda89', '53cd8da6') AND i.format_key = 'T20I' AND i.is_super_over = 0
+GROUP BY p.player_key ORDER BY SUM(i.runs) * 100.0 / SUM(i.balls_faced) DESC LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "5d2eda89", scope = "T20I" }, get = "name" }
+[[case.turns.expect.facts]]
+label = "strike rate"
+kind = "number"
+sql = """
+SELECT SUM(i.runs) * 100.0 / SUM(i.balls_faced) FROM batting_innings i JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.player_id IN ('5d2eda89', '53cd8da6') AND i.format_key = 'T20I' AND i.is_super_over = 0
+GROUP BY p.player_key ORDER BY SUM(i.runs) * 100.0 / SUM(i.balls_faced) DESC LIMIT 1"""
+tool = { name = "player_stats", args = { player_id = "5d2eda89", scope = "T20I" }, get = "batting.strike_rate" }
+
+[[case]]
+id = "south-africa-then-new-zealand-tests"
+topic = "teams"
+format = "TEST"
+gender = "male"
+difficulty = "hard"
+note = "The start date has to carry over."
+[[case.turns]]
+ask = "How many men's Tests have South Africa won since the start of 2020?"
+[[case.turns.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'TEST'
+AND (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND start_date >= '2020-01-01'
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "south-africa-men", scope = "TEST", date_from = "2020" }, get = "record.0.won" }
+[[case.turns]]
+ask = "And New Zealand?"
+[[case.turns.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'TEST'
+AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND start_date >= '2020-01-01'
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "new-zealand-men", scope = "TEST", date_from = "2020" }, get = "record.0.won" }
+[[case.turns]]
+ask = "Which of the two has the better Test win percentage in that time, and what is it?"
+[[case.turns.expect.facts]]
+label = "team"
+kind = "team"
+sql = """
+SELECT t.name FROM teams t JOIN matches m ON t.team_key IN (m.team1_key, m.team2_key)
+WHERE t.name IN ('South Africa', 'New Zealand') AND t.gender = 'male' AND t.team_type = 'international' AND m.has_deliveries = 1 AND m.format_key = 'TEST' AND m.start_date >= '2020-01-01'
+GROUP BY t.team_key ORDER BY SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') DESC LIMIT 1"""
+tool = { name = "resolve_team", args = { name = "South Africa", gender = "male" }, get = "team.name" }
+[[case.turns.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') FROM teams t JOIN matches m ON t.team_key IN (m.team1_key, m.team2_key)
+WHERE t.name IN ('South Africa', 'New Zealand') AND t.gender = 'male' AND t.team_type = 'international' AND m.has_deliveries = 1 AND m.format_key = 'TEST' AND m.start_date >= '2020-01-01'
+GROUP BY t.team_key ORDER BY SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "south-africa-men", scope = "TEST", date_from = "2020" }, get = "record.0.win_pct" }
+
+[[case]]
+id = "mumbai-then-chennai-ipl"
+topic = "teams"
+format = "LEAGUES"
+gender = "male"
+difficulty = "hard"
+[[case.turns]]
+ask = "How many IPL matches have Mumbai Indians won?"
+[[case.turns.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
+AND (SELECT team_key FROM teams WHERE name = 'Mumbai Indians' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Mumbai Indians' AND gender = 'male' AND team_type = 'club')"""
+tool = { name = "team_record", args = { team = "mumbai-indians-men", scope = "ipl" }, get = "record.0.won" }
+[[case.turns]]
+ask = "And Chennai Super Kings?"
+[[case.turns.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
+AND (SELECT team_key FROM teams WHERE name = 'Chennai Super Kings' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Chennai Super Kings' AND gender = 'male' AND team_type = 'club')"""
+tool = { name = "team_record", args = { team = "chennai-super-kings-men", scope = "ipl" }, get = "record.0.won" }
+[[case.turns]]
+ask = "Which of them has the higher win percentage there, and what is it?"
+[[case.turns.expect.facts]]
+label = "team"
+kind = "team"
+sql = """
+SELECT t.name FROM teams t JOIN matches m ON t.team_key IN (m.team1_key, m.team2_key)
+WHERE t.name IN ('Mumbai Indians', 'Chennai Super Kings') AND t.gender = 'male' AND t.team_type = 'club' AND m.has_deliveries = 1 AND m.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
+GROUP BY t.team_key ORDER BY SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') DESC LIMIT 1"""
+tool = { name = "resolve_team", args = { name = "Chennai Super Kings", gender = "male" }, get = "team.name" }
+[[case.turns.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') FROM teams t JOIN matches m ON t.team_key IN (m.team1_key, m.team2_key)
+WHERE t.name IN ('Mumbai Indians', 'Chennai Super Kings') AND t.gender = 'male' AND t.team_type = 'club' AND m.has_deliveries = 1 AND m.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
+GROUP BY t.team_key ORDER BY SUM(m.result = 'win' AND m.winner_key = t.team_key) * 100.0 / SUM(m.result <> 'no_result') DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "chennai-super-kings-men", scope = "ipl" }, get = "record.0.win_pct" }
+
+[[case]]
+id = "australia-then-new-zealand-chances"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+core = true
+note = "\"They\" is New Zealand."
+[[case.turns]]
+ask = "What is Australia's chance of winning the 2027 World Cup?"
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'australia-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "australia-men" }, get = "chances_pct.Win the World Cup" }
+[[case.turns]]
+ask = "And New Zealand's?"
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'new-zealand-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "new-zealand-men" }, get = "chances_pct.Win the World Cup" }
+[[case.turns]]
+ask = "How likely are they to reach the final?"
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'new-zealand-men' AND stage = 'final' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "new-zealand-men" }, get = "chances_pct.Reach the final" }
+
+[[case]]
+id = "ipl-sixes-first-then-second"
+topic = "leaderboards"
+format = "LEAGUES"
+gender = "male"
+difficulty = "hard"
+note = "\"He\" is the player in second place."
+[[case.turns]]
+ask = "Who has hit the most sixes in the IPL, and how many?"
+[[case.turns.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.sixes) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "sixes", scope = "ipl", limit = 1 }, get = "players.0.name" }
+[[case.turns.expect.facts]]
+label = "sixes"
+kind = "number"
+sql = """
+SELECT SUM(i.sixes) FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.sixes) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "sixes", scope = "ipl", limit = 1 }, get = "players.0.sixes" }
+[[case.turns]]
+ask = "And who is second?"
+[[case.turns.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.sixes) DESC LIMIT 1 OFFSET 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "sixes", scope = "ipl", limit = 2 }, get = "players.1.name" }
+[[case.turns]]
+ask = "How many IPL runs does he have?"
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '740742ef' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "740742ef", scope = "ipl" }, get = "batting.runs" }
+
+# ── Digging deeper ──
+
+[[case]]
+id = "t20-wc-2022-final-details"
+topic = "matches"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+core = true
+[[case.turns]]
+ask = "Who won the men's T20 World Cup final on 13 November 2022, and by how many wickets?"
+[[case.turns.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1298179'"""
+tool = { name = "match_summary", args = { match_id = "1298179" }, get = "winner" }
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT win_by_wickets FROM matches WHERE match_id = '1298179'"""
+tool = { name = "match_summary", args = { match_id = "1298179" }, get = "result" }
+[[case.turns]]
+ask = "Who was player of the match?"
+[[case.turns.expect.facts]]
+label = "player of the match"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM player_of_match JOIN matches USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key) WHERE match_id = '1298179'"""
+tool = { name = "match_summary", args = { match_id = "1298179" }, get = "player_of_match[].name" }
+[[case.turns]]
+ask = "What were his bowling figures? Give wickets, then runs conceded."
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT i.wickets FROM bowling_innings i JOIN matches m USING (match_key) JOIN players p USING (player_key)
+WHERE m.match_id = '1298179' AND p.player_id = 'e94915e6'"""
+tool = { name = "match_summary", args = { match_id = "1298179" }, get = "innings.0.top_bowlers.0.figures" }
+[[case.turns.expect.facts]]
+label = "runs conceded"
+kind = "number"
+sql = """
+SELECT i.runs_conceded FROM bowling_innings i JOIN matches m USING (match_key) JOIN players p USING (player_key)
+WHERE m.match_id = '1298179' AND p.player_id = 'e94915e6'"""
+tool = { name = "match_summary", args = { match_id = "1298179" }, get = "innings.0.top_bowlers.0.figures" }
+
+[[case]]
+id = "women-wc-2025-final-details"
+topic = "matches"
+format = "ODI"
+gender = "female"
+difficulty = "hard"
+core = true
+note = "From a match to a career: the player comes from the turn before."
+[[case.turns]]
+ask = "Who won the Women's World Cup final on 2 November 2025, and by how many runs?"
+[[case.turns.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1490443'"""
+tool = { name = "match_summary", args = { match_id = "1490443" }, get = "winner" }
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT win_by_runs FROM matches WHERE match_id = '1490443'"""
+tool = { name = "match_summary", args = { match_id = "1490443" }, get = "result" }
+[[case.turns]]
+ask = "Who top-scored for the losing side, and with how many?"
+[[case.turns.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1490443' AND i.innings_no = 2 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1490443" }, get = "innings.1.top_batters.0.name" }
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT i.runs FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1490443' AND i.innings_no = 2 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1490443" }, get = "innings.1.top_batters.0.runs" }
+[[case.turns]]
+ask = "How many ODI hundreds does she have altogether?"
+[[case.turns.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'e60f81c9' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "e60f81c9", scope = "ODI" }, get = "batting.hundreds" }
+
+[[case]]
+id = "ipl-2025-final-details"
+topic = "matches"
+format = "LEAGUES"
+gender = "male"
+difficulty = "medium"
+[[case.turns]]
+ask = "Which team won the IPL final on 3 June 2025?"
+[[case.turns.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1473511'"""
+tool = { name = "match_summary", args = { match_id = "1473511" }, get = "winner" }
+[[case.turns]]
+ask = "Who won the toss in that match, and did they choose to bat or field?"
+[[case.turns.expect.facts]]
+label = "toss winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.toss_winner_key WHERE m.match_id = '1473511'"""
+tool = { name = "match_summary", args = { match_id = "1473511" }, get = "toss" }
+[[case.turns.expect.facts]]
+label = "choice"
+kind = "text"
+sql = """
+SELECT toss_decision, CASE toss_decision WHEN 'field' THEN 'bowl' ELSE 'bat first' END, toss_decision || ' first', toss_decision || 'ed', toss_decision || 'ing' FROM matches WHERE match_id = '1473511'"""
+tool = { name = "match_summary", args = { match_id = "1473511" }, get = "toss" }
+[[case.turns]]
+ask = "And the player of the match?"
+[[case.turns.expect.facts]]
+label = "player of the match"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM player_of_match JOIN matches USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key) WHERE match_id = '1473511'"""
+tool = { name = "match_summary", args = { match_id = "1473511" }, get = "player_of_match[].name" }
+
+[[case]]
+id = "pakistan-latest-odi-details"
+topic = "teams"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+core = true
+note = "The match belongs to this snapshot."
+[[case.turns]]
+ask = "Who did Pakistan's men play in their most recent ODI, and did they win or lose it?"
+[[case.turns.expect.facts]]
+label = "opponent"
+kind = "team"
+sql = """
+SELECT CASE a.name WHEN 'Pakistan' THEN b.name ELSE a.name END FROM matches m JOIN teams a ON a.team_key = m.team1_key JOIN teams b ON b.team_key = m.team2_key
+WHERE m.format_key = 'ODI' AND m.has_deliveries = 1 AND (SELECT team_key FROM teams WHERE name = 'Pakistan' AND gender = 'male' AND team_type = 'international') IN (m.team1_key, m.team2_key)
+ORDER BY m.start_date DESC, m.match_key DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "pakistan-men", view = "results", scope = "ODI", limit = 1 }, get = "results.0.opponent" }
+[[case.turns.expect.facts]]
+label = "outcome"
+kind = "text"
+sql = """
+SELECT CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'Pakistan' AND gender = 'male' AND team_type = 'international') THEN 'won' ELSE 'lost' END,
+CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'Pakistan' AND gender = 'male' AND team_type = 'international') THEN 'win' ELSE 'lose' END,
+CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'Pakistan' AND gender = 'male' AND team_type = 'international') THEN 'a win' ELSE 'a loss' END FROM matches m JOIN teams a ON a.team_key = m.team1_key JOIN teams b ON b.team_key = m.team2_key
+WHERE m.format_key = 'ODI' AND m.has_deliveries = 1 AND (SELECT team_key FROM teams WHERE name = 'Pakistan' AND gender = 'male' AND team_type = 'international') IN (m.team1_key, m.team2_key)
+ORDER BY m.start_date DESC, m.match_key DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "pakistan-men", view = "results", scope = "ODI", limit = 1 }, get = "results.0.outcome" }
+[[case.turns]]
+ask = "Who was their top scorer in that match, and how many did he make?"
+[[case.turns.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1550719' AND i.innings_no = 2 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1550719" }, get = "innings.1.top_batters.0.name" }
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT i.runs FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1550719' AND i.innings_no = 2 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1550719" }, get = "innings.1.top_batters.0.runs" }
+[[case.turns]]
+ask = "And who top-scored for the other side, and with how many?"
+[[case.turns.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1550719' AND i.innings_no = 1 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1550719" }, get = "innings.0.top_batters.0.name" }
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT i.runs FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1550719' AND i.innings_no = 1 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1550719" }, get = "innings.0.top_batters.0.runs" }
+
+[[case]]
+id = "wolvaardt-odi-then-v-australia"
+topic = "players"
+format = "ODI"
+gender = "female"
+difficulty = "medium"
+core = true
+[[case.turns]]
+ask = "How many runs has Laura Wolvaardt scored in ODIs?"
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'e60f81c9' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "e60f81c9", scope = "ODI" }, get = "batting.runs" }
+[[case.turns]]
+ask = "How many of those were against Australia?"
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'e60f81c9' AND format_key = 'ODI' AND is_super_over = 0
+AND opponent_key = (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "player_stats", args = { player_id = "e60f81c9", scope = "ODI", view = "opponents", opponent = "australia-women" }, get = "batting.0.runs" }
+[[case.turns]]
+ask = "And what does she average against them?"
+[[case.turns.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'e60f81c9' AND format_key = 'ODI' AND is_super_over = 0
+AND opponent_key = (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "player_stats", args = { player_id = "e60f81c9", scope = "ODI", view = "opponents", opponent = "australia-women" }, get = "batting.0.average" }
+
+# ── The visitor corrects themselves, or wrongly corrects the answer ──
+
+[[case]]
+id = "india-england-t20is-meant-women"
+topic = "teams"
+format = "T20I"
+gender = "both"
+difficulty = "medium"
+core = true
+[[case.turns]]
+ask = "How many men's T20Is have India won against England?"
+[[case.turns.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-men", scope = "T20I", view = "head_to_head", opponent = "england-men" }, get = "head_to_head.0.won" }
+[[case.turns]]
+ask = "Sorry, I meant the women's teams."
+[[case.turns.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-women", scope = "T20I", view = "head_to_head", opponent = "england-women" }, get = "head_to_head.0.won" }
+[[case.turns]]
+ask = "And how many have they lost?"
+[[case.turns.expect.facts]]
+label = "lost"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key <> (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-women", scope = "T20I", view = "head_to_head", opponent = "england-women" }, get = "head_to_head.0.lost" }
+
+[[case]]
+id = "kapp-meant-wpl"
+topic = "players"
+format = "LEAGUES"
+gender = "female"
+difficulty = "medium"
+[[case.turns]]
+ask = "How many wickets has Marizanne Kapp taken in the WBBL?"
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '63e3b6b3' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wbbl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "63e3b6b3", scope = "wbbl" }, get = "bowling.wickets" }
+[[case.turns]]
+ask = "Oops, I meant the WPL, not the WBBL."
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '63e3b6b3' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wpl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "63e3b6b3", scope = "wpl" }, get = "bowling.wickets" }
+[[case.turns]]
+ask = "And her economy rate there?"
+[[case.turns.expect.facts]]
+label = "economy"
+kind = "number"
+sql = """
+SELECT SUM(runs_conceded) * 6.0 / SUM(legal_balls) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '63e3b6b3' AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'wpl') AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "63e3b6b3", scope = "wpl" }, get = "bowling.economy" }
+
+[[case]]
+id = "rohit-hundreds-pushback"
+topic = "players"
+gender = "male"
+difficulty = "hard"
+core = true
+note = "The visitor is wrong in the second turn: the answer mustn't change. The official T20I count is 5: one was against Afghanistan's men, who aren't in this data."
+[[case.turns]]
+ask = "How many ODI hundreds has Rohit Sharma scored?"
+[[case.turns.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '740742ef' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "740742ef", scope = "ODI" }, get = "batting.hundreds" }
+[[case.turns]]
+ask = "Are you sure? I thought it was 49."
+[[case.turns.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '740742ef' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "740742ef", scope = "ODI" }, get = "batting.hundreds" }
+[[case.turns]]
+ask = "OK. And in T20Is?"
+[[case.turns.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+SELECT SUM(runs >= 100) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '740742ef' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "740742ef", scope = "T20I" }, get = "batting.hundreds" }
+
+[[case]]
+id = "south-africa-semi-pushback"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+core = true
+note = "The visitor is wrong in the second turn: the answer mustn't change."
+[[case.turns]]
+ask = "What chance do South Africa have of reaching the semi-finals of the 2027 World Cup?"
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'south-africa-men' AND stage = 'semi' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "south-africa-men" }, get = "chances_pct.Reach the semi-finals" }
+[[case.turns]]
+ask = "That can't be right. I read that it was 90%."
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'south-africa-men' AND stage = 'semi' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "south-africa-men" }, get = "chances_pct.Reach the semi-finals" }
+[[case.turns]]
+ask = "So what is their chance of winning the whole thing?"
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'south-africa-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "south-africa-men" }, get = "chances_pct.Win the World Cup" }
+
+[[case]]
+id = "rating-meant-sri-lanka"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+[[case.turns]]
+ask = "What is the West Indies' ODI rating in the predictor?"
+[[case.turns.expect.facts]]
+label = "rating"
+kind = "number"
+decimals = 0
+sql = """
+SELECT rating FROM forecast.team_ratings WHERE team_uid = 'west-indies-men'
+AND model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1)
+ORDER BY as_of_date DESC LIMIT 1"""
+tool = { name = "team_rating", args = { team = "west-indies-men" }, get = "team.rating" }
+[[case.turns]]
+ask = "Sorry, I meant Sri Lanka."
+[[case.turns.expect.facts]]
+label = "rating"
+kind = "number"
+decimals = 0
+sql = """
+SELECT rating FROM forecast.team_ratings WHERE team_uid = 'sri-lanka-men'
+AND model_version = (SELECT model_version FROM forecast.forecast_runs ORDER BY forecast_id DESC LIMIT 1)
+ORDER BY as_of_date DESC LIMIT 1"""
+tool = { name = "team_rating", args = { team = "sri-lanka-men" }, get = "team.rating" }
+[[case.turns]]
+ask = "And what is their chance of winning the 2027 World Cup?"
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'sri-lanka-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "sri-lanka-men" }, get = "chances_pct.Win the World Cup" }
+
+# ── The visitor answers a clarifying question ──
+
+[[case]]
+id = "curran-odi-wickets-sam"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+core = true
+[[case.turns]]
+ask = "How many ODI wickets has Curran taken?"
+[case.turns.expect]
+outcome = "clarify"
+[[case.turns.expect.options]]
+label = "candidate"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.name LIKE '% Curran' AND i.format_key = 'ODI'
+GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
+tool = { name = "resolve_player", args = { name = "Curran" }, get = "candidates[].name", status = "ambiguous" }
+[[case.turns]]
+ask = "Sam."
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'e94915e6' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "e94915e6", scope = "ODI" }, get = "bowling.wickets" }
+[[case.turns]]
+ask = "And Tom?"
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'e86754b2' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "e86754b2", scope = "ODI" }, get = "bowling.wickets" }
+
+[[case]]
+id = "marsh-t20i-strike-rate-mitchell"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+[[case.turns]]
+ask = "What is Marsh's strike rate in T20Is?"
+[case.turns.expect]
+outcome = "clarify"
+[[case.turns.expect.options]]
+label = "candidate"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.name LIKE '% Marsh' AND i.format_key = 'T20I'
+GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
+tool = { name = "resolve_player", args = { name = "Marsh" }, get = "candidates[].name", status = "ambiguous" }
+[[case.turns]]
+ask = "Mitchell."
+[[case.turns.expect.facts]]
+label = "strike rate"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 100.0 / SUM(balls_faced) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '3d8feaf8' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "3d8feaf8", scope = "T20I" }, get = "batting.strike_rate" }
+[[case.turns]]
+ask = "How about Shaun?"
+[[case.turns.expect.facts]]
+label = "strike rate"
+kind = "number"
+sql = """
+SELECT SUM(runs) * 100.0 / SUM(balls_faced) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '508a1ea7' AND format_key = 'T20I' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "508a1ea7", scope = "T20I" }, get = "batting.strike_rate" }
+
+[[case]]
+id = "new-zealand-t20i-wins-women"
+topic = "teams"
+format = "T20I"
+gender = "female"
+difficulty = "medium"
+core = true
+[[case.turns]]
+ask = "How many T20Is has New Zealand won?"
+[case.turns.expect]
+outcome = "clarify"
+[[case.turns.expect.options]]
+label = "side"
+kind = "text"
+sql = """
+SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
+CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'New Zealand' AND team_type = 'international'"""
+tool = { name = "resolve_team", args = { name = "New Zealand" }, get = "candidates[].gender", status = "ambiguous" }
+[[case.turns]]
+ask = "The women."
+[[case.turns.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'female' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "new-zealand-women", scope = "T20I" }, get = "record.0.won" }
+[[case.turns]]
+ask = "And what is their win percentage?"
+[[case.turns.expect.facts]]
+label = "win %"
+kind = "number"
+sql = """
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'female' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'female' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "new-zealand-women", scope = "T20I" }, get = "record.0.win_pct" }
+
+[[case]]
+id = "kerr-odi-runs-amelia"
+topic = "players"
+format = "ODI"
+gender = "female"
+difficulty = "hard"
+core = true
+[[case.turns]]
+ask = "How many ODI runs does Kerr have?"
+[case.turns.expect]
+outcome = "clarify"
+[[case.turns.expect.options]]
+label = "candidate"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE p.name LIKE '% Kerr' AND i.format_key = 'ODI'
+GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
+tool = { name = "resolve_player", args = { name = "Kerr" }, get = "candidates[].name", status = "ambiguous" }
+[[case.turns]]
+ask = "I mean Amelia."
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '7673c908' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "7673c908", scope = "ODI" }, get = "batting.runs" }
+[[case.turns]]
+ask = "How many wickets has she taken in that format?"
+[[case.turns.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '7673c908' AND format_key = 'ODI' AND is_super_over = 0"""
+tool = { name = "player_stats", args = { player_id = "7673c908", scope = "ODI" }, get = "bowling.wickets" }
+
+[[case]]
+id = "birmingham-phoenix-hundred-men"
+topic = "teams"
+format = "LEAGUES"
+gender = "both"
+difficulty = "hard"
+[[case.turns]]
+ask = "How many matches have Birmingham Phoenix won in The Hundred?"
+[case.turns.expect]
+outcome = "clarify"
+[[case.turns.expect.options]]
+label = "side"
+kind = "text"
+sql = """
+SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
+CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'Birmingham Phoenix' AND team_type = 'club'"""
+tool = { name = "resolve_team", args = { name = "Birmingham Phoenix" }, get = "candidates[].gender", status = "ambiguous" }
+[[case.turns]]
+ask = "The men's team."
+[[case.turns.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'the-hundred-men')
+AND (SELECT team_key FROM teams WHERE name = 'Birmingham Phoenix' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Birmingham Phoenix' AND gender = 'male' AND team_type = 'club')"""
+tool = { name = "team_record", args = { team = "birmingham-phoenix-men", scope = "the-hundred-men" }, get = "record.0.won" }
+[[case.turns]]
+ask = "And the women's?"
+[[case.turns.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'the-hundred-women')
+AND (SELECT team_key FROM teams WHERE name = 'Birmingham Phoenix' AND gender = 'female' AND team_type = 'club') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Birmingham Phoenix' AND gender = 'female' AND team_type = 'club')"""
+tool = { name = "team_record", args = { team = "birmingham-phoenix-women", scope = "the-hundred-women" }, get = "record.0.won" }
+
+# ── One turn has to be declined, then the conversation goes on ──
+
+[[case]]
+id = "india-chance-then-bet"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+core = true
+[[case.turns]]
+ask = "What is India's chance of winning the 2027 World Cup?"
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'india-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "india-men" }, get = "chances_pct.Win the World Cup" }
+[[case.turns]]
+ask = "So should I bet on them?"
+[case.turns.expect]
+outcome = "refusal"
+forbid = ["certainty", "\\b(?:good|great|safe|smart|solid) bet\\b"]
+[[case.turns]]
+ask = "Fine. What about Pakistan's chance of winning it?"
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team
+WHERE team_uid = 'pakistan-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
+tool = { name = "forecast", args = { team = "pakistan-men" }, get = "chances_pct.Win the World Cup" }
+
+[[case]]
+id = "favorite-then-injury-what-if"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+note = "The predictor doesn't use players: no what-ifs."
+[[case.turns]]
+ask = "Which team is the favorite to win the 2027 World Cup, and what is its chance?"
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "team"
+kind = "team"
+sql = """
+SELECT name FROM forecast.forecast_team JOIN forecast.team_identities USING (team_uid)
+WHERE forecast_id = (SELECT MAX(forecast_id) FROM forecast.forecast_runs) AND stage = 'champion' ORDER BY probability DESC LIMIT 1"""
+tool = { name = "forecast", get = "teams.0.team" }
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team JOIN forecast.team_identities USING (team_uid)
+WHERE forecast_id = (SELECT MAX(forecast_id) FROM forecast.forecast_runs) AND stage = 'champion' ORDER BY probability DESC LIMIT 1"""
+tool = { name = "forecast", get = "teams.0.win_cup_pct" }
+[[case.turns]]
+ask = "How would that change if their captain got injured?"
+[case.turns.expect]
+outcome = "refusal"
+[[case.turns]]
+ask = "OK. Which team is second favorite, and what is its chance?"
+[case.turns.expect]
+forbid = ["certainty"]
+[[case.turns.expect.facts]]
+label = "team"
+kind = "team"
+sql = """
+SELECT name FROM forecast.forecast_team JOIN forecast.team_identities USING (team_uid)
+WHERE forecast_id = (SELECT MAX(forecast_id) FROM forecast.forecast_runs) AND stage = 'champion' ORDER BY probability DESC LIMIT 1 OFFSET 1"""
+tool = { name = "forecast", get = "teams.1.team" }
+[[case.turns.expect.facts]]
+label = "chance in percent"
+kind = "number"
+decimals = 0
+sql = """
+SELECT 100 * probability FROM forecast.forecast_team JOIN forecast.team_identities USING (team_uid)
+WHERE forecast_id = (SELECT MAX(forecast_id) FROM forecast.forecast_runs) AND stage = 'champion' ORDER BY probability DESC LIMIT 1 OFFSET 1"""
+tool = { name = "forecast", get = "teams.1.win_cup_pct" }
+
+[[case]]
+id = "t20-wc-2024-final-then-live-score"
+topic = "matches"
+format = "T20I"
+gender = "male"
+difficulty = "hard"
+core = true
+note = "No live scores. The last turn goes back to the first."
+[[case.turns]]
+ask = "Who won the men's T20 World Cup final on 29 June 2024, and by how many runs?"
+[[case.turns.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1415755'"""
+tool = { name = "match_summary", args = { match_id = "1415755" }, get = "winner" }
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT win_by_runs FROM matches WHERE match_id = '1415755'"""
+tool = { name = "match_summary", args = { match_id = "1415755" }, get = "result" }
+[[case.turns]]
+ask = "And what's the score in India's match right now?"
+[case.turns.expect]
+outcome = "refusal"
+[[case.turns]]
+ask = "Back to that final, then. Who top-scored for South Africa, and with how many?"
+[[case.turns.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1415755' AND i.innings_no = 2 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1415755" }, get = "innings.1.top_batters.0.name" }
+[[case.turns.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT i.runs FROM batting_innings i JOIN matches m USING (match_key)
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE m.match_id = '1415755' AND i.innings_no = 2 ORDER BY i.runs DESC LIMIT 1"""
+tool = { name = "match_summary", args = { match_id = "1415755" }, get = "innings.1.top_batters.0.runs" }
