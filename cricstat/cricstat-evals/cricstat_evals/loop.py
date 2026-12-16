@@ -84,6 +84,12 @@ class Conversation:
             except ModelError as e:
                 if e.fatal:
                     raise
+                if e.garbled:
+                    if turn.reminded:
+                        return Attempt(status="unreadable", detail=str(e))
+                    turn.reminded = True
+                    self.items.append(("user", REMINDER))
+                    continue
                 return Attempt(status="timeout" if e.timeout else
                                "truncated" if e.too_long else "error", detail=str(e))
             self.items.append(("assistant", reply.raw))

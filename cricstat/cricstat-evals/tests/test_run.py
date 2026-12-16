@@ -147,6 +147,14 @@ def test_one_reminder_then_it_counts_as_unreadable(tmp_path, first):
     assert talk(tmp_path, first)[0].ask("How many?").attempt.status == "unreadable"
 
 
+def test_output_the_server_cannot_read_is_the_models_fault(tmp_path):
+    garbled = ModelError("HTTP 400", garbled=True)
+    c, script, _ = talk(tmp_path, garbled, says(submit()))
+    t = c.ask("How many?")
+    assert t.attempt.status == "ok" and t.reminded and script.seen[1][-1] == ("user", REMINDER)
+    assert talk(tmp_path, garbled)[0].ask("How many?").attempt.status == "unreadable"
+
+
 def test_broken_arguments_are_reported_to_the_model(tmp_path):
     c, script, _ = talk(tmp_path, says(C("1", "a", None)), says(submit()))
     assert c.ask("How many?").attempt.status == "ok"
@@ -449,7 +457,9 @@ def test_chat_completions():
     (401, "no", {"fatal": True, "retry": False}), (429, "slow", {"retry": True, "billed": False}),
     (504, "late", {"retry": True, "billed": True}),
     (400, "exceeds the context length", {"too_long": True, "retry": False}),
-    (400, "bad", {"too_long": False, "fatal": False}),
+    (400, "bad", {"too_long": False, "fatal": False, "garbled": False}),
+    (400, "The model produced output that does not match the expected peg-native format",
+     {"garbled": True, "retry": False}),
     (200, "<html>", {"billed": True, "retry": False})])
 def test_refusals_are_understood(status, body, expected):
     p = providers.OpenAIStyle(FREE.model_copy(update={"base_url": "http://x"}), "",

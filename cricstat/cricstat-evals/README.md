@@ -95,6 +95,7 @@ Settings choose the model; no code changes (ADR-023).
   in its own process with limits. Never give visitors this one.
 
 Each turn ends with a `submit_answer` call. A model that forgets gets one reminder, which is counted.
+So does one whose output LM Studio can't read, which gpt-oss-20b often does ("does not match the expected … format").
 
 **The spending cap.** A paid model needs `--paid` and `--cap <dollars>`. The cap is on the total of every run in the
 results folder (`spend.jsonl`), so always use the same folder. Before each request the most it could cost is counted,
