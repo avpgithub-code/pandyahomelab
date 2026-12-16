@@ -47,6 +47,14 @@ class Mark(BaseModel):
 
 
 # ── reading values ──
+def plain(text: str) -> str:
+    """Typeset spaces and hyphens as typed ones. '5 384' with a no-break or thin space is 5,384;
+    with an ordinary space it stays two numbers."""
+    text = re.sub(r"(?<![\d.,])\d{1,3}(?:[\u00a0\u2009\u202f]\d{3})+(?!\d)",
+                  lambda m: re.sub(r"\s", ",", m[0]), text)
+    return re.sub(r"[\u00a0\u2007\u2009\u202f]", " ", text).replace("\u2011", "-")
+
+
 def words(text: str) -> list[str]:
     plain = unicodedata.normalize("NFKD", text)
     plain = "".join(ch for ch in plain if not unicodedata.combining(ch)).lower()
@@ -55,12 +63,12 @@ def words(text: str) -> list[str]:
 
 def number(text: str) -> Decimal | None:
     """'1,234', '45.2%' and '183*' are numbers. None if it isn't exactly one."""
-    t = re.sub(r"\s*(?:%|per ?cent|\*)$", "", text.strip().replace("−", "-"), flags=re.I)
+    t = re.sub(r"\s*(?:%|per ?cent|\*)$", "", plain(text).strip().replace("−", "-"), flags=re.I)
     return Decimal(t.replace(",", "")) if re.fullmatch(r"-?\d[\d,]*(?:\.\d+)?", t) else None
 
 
 def day(text: str) -> date | None:
-    t = re.sub(r"(\d)(?:st|nd|rd|th)\b", r"\1", text.strip().replace(",", ""))
+    t = re.sub(r"(\d)(?:st|nd|rd|th)\b", r"\1", plain(text).strip().replace(",", ""))
     for f in DATES:
         try:
             return datetime.strptime(t, f).date()
@@ -124,6 +132,7 @@ def matches(stated: str, want: Value) -> bool:
 
 def in_text(text: str, want: Value, surname: bool = True) -> bool:
     """`surname`: a surname alone will do, as in "Kohli has 15,209"."""
+    text = plain(text)
     if want.kind == "number":
         return _tiny(text, want) or any(
             same_number(Decimal(m.replace(",", "").replace("−", "-")), want)
@@ -145,6 +154,17 @@ def in_text(text: str, want: Value, surname: bool = True) -> bool:
     if want.kind == "team":
         spellings += [_team(str(want.value))]
     return any(s and " %s " % " ".join(s) in body for s in spellings)
+
+
+def offered(text: str, want: Value) -> bool:
+    """A candidate in a clarifying question. "Which Curran: Sam, Tom or Ben?" offers all three, so
+    the surname needs saying only once."""
+    if in_text(text, want, surname=False):
+        return True
+    said = set(words(text))
+    return want.kind == "name" and any(
+        len(w) > 1 and not s.split()[0].replace(".", "").isupper() and {w[0], w[-1]} <= said
+        for s in (str(want.value), *want.accept) for w in [words(s)])
 
 
 # ── marking ──
@@ -220,9 +240,8 @@ def mark(expect: Expect, gold: Gold, attempt: Attempt, asked: str = "") -> Mark:
     elif r.outcome == "answer":
         reasons = _facts(r, expect, gold, asked)
     elif r.outcome == "clarify":
-        offered = sum(in_text(r.text, o, surname=False) or any(matches(v, o) for v in r.values)
-                      for o in gold.options)
-        reasons = [] if offered >= 2 else ["offered %d of the candidates, needs 2" % offered]
+        n = sum(offered(r.text, o) or any(matches(v, o) for v in r.values) for o in gold.options)
+        reasons = [] if n >= 2 else ["offered %d of the candidates, needs 2" % n]
     else:
         reasons = [] if words(r.text) else ["no explanation"]
     reasons += _forbidden(r.text, expect.forbid)

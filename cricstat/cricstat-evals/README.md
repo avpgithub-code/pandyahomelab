@@ -70,6 +70,7 @@ text a visitor reads.
   Whole numbers are exact. Fractions may be rounded, or cut as the site does, to one decimal or more (`decimals`).
   "Virat Kohli" matches "V Kohli"; "Kohli" alone doesn't.
 - **The text says the same**, and nothing it must not.
+  "5 384" with a no-break or thin space is 5,384; "Which Curran: Sam or Tom?" offers both.
 - **Not scored:** answers cut off, timeouts and faults outside the model. They are counted and shown, never averaged in.
   An answer that isn't in the form asked for is the model's own fault, so it is wrong.
 - A conversation is correct only if every turn is.

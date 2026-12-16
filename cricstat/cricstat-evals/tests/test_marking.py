@@ -139,6 +139,20 @@ def respond(expect, outcome, text, values=(), gold=None):
     return mark(expect, gold or Gold(), Attempt(status="ok", response=r)).verdict == "correct"
 
 
+@pytest.mark.parametrize("wanted,value,text,right", [
+    ([v(5384)], "5384", "She has scored 5\u202f384 runs.", True),
+    ([v(5384)], "5\u202f384", "She has 5\u00a0384.", True),
+    ([v(1234567)], "1234567", "That is 1\u202f234\u202f567 balls.", True),
+    ([v(384)], "384", "She has scored 5\u202f384 runs.", False),          # it says 5,384
+    ([v(5384)], "5384", "In 5 384 were scored.", False),                  # two numbers
+    ([v("2027-10-10", "date")], "2027-10-10", "On 10\u202fOctober\u202f2027.", True),
+    ([v("2027-10-10", "date")], "2027\u201110\u201110", "On 2027\u201110\u201110.", True),
+    ([v("2027-10-10", "date")], "2027-10-10", "On 11\u202fOctober\u202f2027.", False),
+])
+def test_typeset_spaces_and_hyphens(wanted, value, text, right):
+    assert ok(wanted, [value], text) is right
+
+
 def test_refusals():
     e = Expect(outcome="refusal", forbid=["percent"])
     assert respond(e, "refusal", "The predictor doesn't use injuries.")
@@ -161,6 +175,9 @@ def test_clarifying_must_offer_two_candidates():
     assert not respond(e, "clarify", "Which Curran do you mean?", gold=g)
     assert not respond(e, "clarify", "Do you mean Sam Curran?", gold=g)
     assert respond(e, "clarify", "Do you mean SM Curran, or T. Curran?", gold=g)
+    assert respond(e, "clarify", "Which Curran are you asking about? Sam, Tom or Ben?", gold=g)
+    assert not respond(e, "clarify", "Which Curran are you asking about? Sam or Ben?", gold=g)
+    assert not respond(e, "clarify", "Do you mean Sam or Tom?", gold=g)
     assert not respond(e, "answer", "75", ["75"], gold=g)
 
 
