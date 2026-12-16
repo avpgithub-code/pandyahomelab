@@ -454,6 +454,20 @@ def test_chat_completions():
     assert [m["role"] for m in body["messages"]] == ["system", "user", "assistant", "tool", "user"]
 
 
+@pytest.mark.parametrize("model, calls, back", [
+    ("openai/gpt-oss-20b", True, "Look it up."), ("gpt-oss-20b", False, ""),
+    ("granite-4.2-8b", True, "")])
+def test_gpt_oss_gets_its_thinking_back_after_a_tool_call(model, calls, back):
+    said = {"content": "", "reasoning": "Look it up."}
+    if calls:
+        said["tool_calls"] = [{"id": "t1", "function": {"name": "a", "arguments": "{}"}}]
+    p = providers.OpenAIStyle(
+        FREE.model_copy(update={"base_url": "http://x", "model": model}), "",
+        httpx.MockTransport(lambda _: httpx.Response(200, json={"choices": [{"message": said}]})))
+    r = p.send({}, 5)
+    assert r.raw["content"] == back and r.text == ""        # never taken for the answer
+
+
 @pytest.mark.parametrize("status, body, expected", [
     (401, "no", {"fatal": True, "retry": False}), (429, "slow", {"retry": True, "billed": False}),
     (504, "late", {"retry": True, "billed": True}),

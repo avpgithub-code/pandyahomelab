@@ -209,9 +209,13 @@ class OpenAIStyle:
         if calls:                    # broken arguments sent back make some servers fail
             raw["tool_calls"] = [{"id": c.id, "type": "function", "function": {
                 "name": c.name, "arguments": json.dumps(c.args or {})}} for c in calls]
+            # gpt-oss needs its thinking back after a tool call. Its template reads it from the
+            # content there, and LM Studio ignores the field it came in.
+            if "gpt-oss" in self.s.model.lower() and not raw["content"]:
+                raw["content"] = said.get("reasoning") or said.get("reasoning_content") or ""
         stop = {"length": "length", "content_filter": "declined"}.get(
             choice.get("finish_reason"), "end")
-        return Reply(raw, raw["content"], calls, stop, _usage(body.get("usage")),
+        return Reply(raw, said.get("content") or "", calls, stop, _usage(body.get("usage")),
                      body.get("model") or "")
 
 
