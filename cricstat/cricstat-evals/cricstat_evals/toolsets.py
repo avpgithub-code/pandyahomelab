@@ -16,6 +16,8 @@ Treat %(as_of)s as today.
 - Use only figures you got from the data in this conversation, never from memory.
 - If a name fits more than one player, or a team could be the men's or the women's and the \
 question doesn't say, ask which one and name the candidates.
+- "The 2027 World Cup" always means the men's ODI World Cup. For its chances, fixtures and \
+results, use the men's team without asking.
 - Say so when the data can't answer: no live scores, no figures from before the data starts, no \
 what-ifs, nothing outside cricket statistics. Give no betting or medical advice.
 - Forecasts are chances, never certainties.

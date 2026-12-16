@@ -388,6 +388,7 @@ def test_the_baseline_reads_both_databases(snap):
     assert not failed and json.loads(text)["rows"][0][0] > 0
     system = toolsets.text_to_sql(snap).system
     assert "forecast.forecast_team" in system and "v_player_batting" in system
+    assert '"The 2027 World Cup" always means the men\'s ODI World Cup' in system
 
 
 @pytest.mark.parametrize("sql", [
