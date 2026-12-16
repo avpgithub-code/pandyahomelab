@@ -1,13 +1,15 @@
 # cricstat-evals
 
 The exam for Ask the Analyst (PHL-3): fixed questions, frozen data and marking in code, so that models can be compared
-fairly. It tests the same tools and API that visitors use. Running models comes with PHL-30; nothing here calls one.
+fairly. It tests the same tools and API that visitors use.
 
 ```
 python -m cricstat_evals snapshot <folder with the databases> <folder for snapshots>
 python -m cricstat_evals verify <snapshot>       # every file still matches its checksum
 python -m cricstat_evals check <snapshot>        # load the questions, show their expected answers
 python -m cricstat_evals compare <snapshot>      # check the expected answers against the real tools
+python -m cricstat_evals run <snapshot> <results> <name>     # ask a model; see "Running a model"
+python -m cricstat_evals report <snapshot> <results>/<name>  # its scores, cost and time
 ```
 Needs Python 3.12. Set `PYTHONPATH=.:../cricstat-tools`, and install `requirements-dev.txt`.
 
@@ -73,6 +75,41 @@ text a visitor reads.
 - A conversation is correct only if every turn is.
 
 Known limits: gender isn't marked in team names, and two players with the same surname and a shared initial would match.
+
+## Running a model
+Settings choose the model; no code changes (ADR-023).
+
+| Setting | Meaning |
+|---|---|
+| `LLM_PROVIDER` | `lmstudio`, `anthropic`, `huggingface`, or `fake`: knows the answers, for trying the runner |
+| `LLM_MODEL` | The model's id. For Hugging Face `<model>:<provider>`, so that every run uses the same one |
+| `LLM_BASE_URL` | Only if it isn't the usual address. `lmstudio` must be on the home network |
+| `LLM_PRICE_INPUT`, `LLM_PRICE_OUTPUT` | Dollars per million tokens; needed for paid models. Also `LLM_PRICE_CACHE_READ`, `LLM_PRICE_CACHE_WRITE` |
+| `LLM_OPTIONS` | JSON added to each request, such as `{"reasoning_effort": "none"}` |
+| `LLM_MAX_TOKENS`, `LLM_TURN_SECONDS` | Per request 8000, per turn 300. Raise the second for slow local models |
+| `ANTHROPIC_API_KEY`, `HF_TOKEN` | Read from the environment only, never saved or logged |
+
+`--core`, `--kind`, `--id` and `--limit` choose questions. `--mode` is how the model answers:
+- `tools`: the ten tools plus `run_sql`, at most 12 requests a turn.
+- `sql`: the baseline. It sees every table and writes one query per turn. The query runs read-only on the frozen data,
+  in its own process with limits. Never give visitors this one.
+
+Each turn ends with a `submit_answer` call. A model that forgets gets one reminder, which is counted.
+
+**The spending cap.** A paid model needs `--paid` and `--cap <dollars>`. The cap is on the total of every run in the
+results folder (`spend.jsonl`), so always use the same folder. Before each request the most it could cost is counted,
+and the run stops if that could pass the cap. A request that was lost counts in full. It trusts the prices you set, so
+check them first, and use prepaid credit without auto-reload as a second guard.
+
+**Stopping and going on.** Each question is saved when it is finished. Run the same command again to go on; only the
+question that was cut off, and any that failed outside the model, are asked again. A run can't go on with other
+settings, questions or instructions: give it a new name.
+
+**Results**, outside the repo: `run.json` (settings), `results.jsonl` (answers, marks, tokens, cost, time) and
+`spans.jsonl` (every step, with the OpenInference names Phoenix uses; not yet loaded into Phoenix, see PHL-4).
+`report` marks the saved answers again, so correcting an expected answer costs nothing.
+
+Claude's fallback to another model after a safety refusal is left off, so that each score belongs to one model.
 
 ## Tests
 ```
