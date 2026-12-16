@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from cricstat_evals import gold, providers, snapshot, toolsets
+from cricstat_evals import gold, providers, snapshot, sources, toolsets
 from cricstat_evals.cases import Case
 from cricstat_evals.fake import Fake
 from cricstat_evals.gold import Gold
@@ -222,8 +222,17 @@ def report(cases: list[Case], folder: Path, out: Path) -> str:
             != [t.ask for t in by_id[i].turns][:len(saved[i]["turns"])]]
     asked = [by_id[i] for i in about["cases"] if i in saved and i not in gone]
     golds = gold.resolve_all(asked, folder)
-    given = {c.id: mark_case(marks(c, golds[c.id], [
-        Attempt.model_validate(t["attempt"]) for t in saved[c.id]["turns"]])) for c in asked}
+    found = sources.results(out)
+    given, unseen, untraced = {}, {}, []
+    for c in asked:
+        attempts = [Attempt.model_validate(t["attempt"]) for t in saved[c.id]["turns"]]
+        turn_marks = marks(c, golds[c.id], attempts)
+        if saved[c.id]["trace"] in found:
+            turn_marks, unseen[c.id] = sources.check(attempts, turn_marks,
+                                                     found[saved[c.id]["trace"]])
+        else:
+            untraced.append(c.id)
+        given[c.id] = mark_case(turn_marks)
     turns = [t for r in saved.values() for t in r["turns"]]
     lines = ["%s (%s), %s, %s" % (about["settings"]["model"], about["settings"]["provider"],
                                   about["mode"], about["snapshot"]),
@@ -249,6 +258,14 @@ def report(cases: list[Case], folder: Path, out: Path) -> str:
         lines.append("time per turn: %.1f s typical, %.1f s longest; reminded %d times" % (
             seconds[len(seconds) // 2], seconds[-1], sum(t["reminded"] for t in turns)))
     lines.append("cost of the saved answers: $%.4f" % sum(r["usd"] for r in saved.values()))
+    memory = [i for i, m in given.items()
+              if m.reasons and all(r.endswith(sources.FROM_MEMORY) for r in m.reasons)]
+    lines.append("%s, so not counted as right: %s" % (
+        sources.FROM_MEMORY, "%d: %s" % (len(memory), ", ".join(memory)) if memory else "none"))
+    if untraced:
+        lines.append("no trace, so not checked for that: %s" % ", ".join(untraced))
     lines += ["wrong: %s: %s" % (i, "; ".join(m.reasons)[:300])
-              for i, m in given.items() if m.verdict == "wrong"]
+              for i, m in given.items() if m.verdict == "wrong" and i not in memory]
+    lines += ["look at: %s: in no tool result: %s" % (i, "; ".join(v)[:300])
+              for i, v in unseen.items() if v and given[i].verdict == "correct"]
     return "\n".join(lines)

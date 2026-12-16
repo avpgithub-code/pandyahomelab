@@ -5,11 +5,12 @@ import sqlite3
 import httpx
 import pytest
 
-from cricstat_evals import providers, runs, toolsets
+from cricstat_evals import providers, runs, sources, toolsets
 from cricstat_evals.__main__ import main
 from cricstat_evals.cases import Case
 from cricstat_evals.fake import Fake
 from cricstat_evals.loop import REMINDER, STEPS, SUBMIT, Conversation, Toolset
+from cricstat_evals.marking import Attempt, Mark, Response
 from cricstat_evals.providers import ModelError, Prices, Reply, Settings, SettingsError, Usage
 from cricstat_evals.providers import ToolCall as C
 from cricstat_evals.spending import CapReached, Ledger, append, most, whole_lines
@@ -221,10 +222,14 @@ def test_a_full_run(snap, tmp_path, mode):
     saved = results(tmp_path)
     assert [(r["case"], r["verdict"], len(r["turns"])) for r in saved] == [
         ("a", "correct", 1), ("b", "correct", 2), ("c", "correct", 1), ("d", "correct", 1)]
+    text = runs.report(CASES, snap, tmp_path / "r")
+    assert "4 of 4 questions asked" in text
     if mode == "tools":
         assert saved[0]["turns"][0]["tools"] == ["predictor_info"]
-    text = runs.report(CASES, snap, tmp_path / "r")
-    assert "4 of 4 questions asked" in text and "4 of   4 right" in text
+        assert "4 of   4 right" in text and "not counted as right: none" in text
+    else:                                   # the fake model never runs a query: only the refusal
+        assert "1 of   4 right" in text and "not counted as right: 3: a, b, d" in text
+        assert "wrong:" not in text
 
 
 def test_the_cap_stops_a_run_and_it_goes_on_later(snap, tmp_path):
@@ -286,6 +291,54 @@ def test_a_report_marks_again_with_corrected_answers(snap, tmp_path):
     text = runs.report(changed, snap, tmp_path / "r")
     assert "wrong: a: " in text and "the question has changed since: d" in text
     assert "2 of   3 right" in text
+
+
+# ── did it use cricstat? ──
+def test_a_report_without_traces_says_so(snap, tmp_path):
+    go(snap, tmp_path)
+    (tmp_path / "r" / "spans.jsonl").unlink()
+    text = runs.report(CASES, snap, tmp_path / "r")
+    assert "no trace, so not checked for that: a, b, c, d" in text
+
+
+@pytest.mark.parametrize("result, found", [
+    ('{"status":"ok","data":{"runs":7}}', {"runs": 7}),
+    ('{"status":"not_found","data":{"reason":"no player 7"}}', None),
+    ('{"status":"ambiguous","data":{"candidates":["A","B"]}}', None),
+    ('{"status":"ok","data":{"query":"SELECT 7","columns":["n"],"rows":[]}}', None),
+    ('{"status":"ok","data":{"query":"SELECT 7","columns":["n"],"rows":[[8]]}}', {"rows": [[8]]}),
+    ('{"columns":["n"],"rows":[[8]],"truncated":false}', {"rows": [[8]]})])
+def test_what_counts_as_data(result, found):
+    assert sources.data(result) == found
+
+
+def answers(*values, outcome="answer"):
+    return Attempt(status="ok", response=Response(outcome=outcome, values=values, text="x"))
+
+
+def test_an_answer_needs_data_from_this_turn_or_an_earlier_one():
+    right, wrong = Mark(verdict="correct"), Mark(verdict="wrong", reasons=["x"])
+
+    def verdicts(attempts, given, found):
+        return [m.verdict for m in sources.check(attempts, given, found)[0]]
+    two = [answers("7"), answers("7")]
+    assert verdicts(two, [right, right], {1: [{"n": 7}]}) == ["correct", "correct"]
+    assert verdicts(two, [right, right], {2: [{"n": 7}]}) == ["wrong", "correct"]
+    for outcome in ("refusal", "clarify"):                          # these need no data
+        assert verdicts([answers(outcome=outcome)], [right], {}) == ["correct"]
+    assert sources.check(two[:1], [wrong], {})[0] == [wrong]
+
+
+@pytest.mark.parametrize("stated, seen", [
+    ("58.27", True), ("58.3", True), ("59", False), ("15,209", True), ("79", True),
+    ("Virat Kohli", True), ("Joe Root", False), ("India", True), ("August 18, 2008", True),
+    ("2008-08-19", False)])
+def test_values_in_no_tool_result_are_pointed_out(stated, seen):
+    found = {1: [{"name": "V Kohli", "team": "India", "first": "2008-08-18", "none": None,
+                  "batting": [{"average": 58.27, "runs": 15209}], "result": "won by 79 runs"}]}
+    given, unseen = sources.check([answers(stated)], [Mark(verdict="correct")], found)
+    assert given[0].verdict == "correct"                            # only a hint
+    assert unseen == ([] if seen else ["turn 1: " + stated])
 
 
 def test_spans_have_the_names_phoenix_uses(snap, tmp_path):

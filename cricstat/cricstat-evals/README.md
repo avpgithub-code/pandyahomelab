@@ -109,6 +109,12 @@ settings, questions or instructions: give it a new name.
 `spans.jsonl` (every step, with the OpenInference names Phoenix uses; not yet loaded into Phoenix, see PHL-4).
 `report` marks the saved answers again, so correcting an expected answer costs nothing.
 
+**Did it use cricstat?** `report` checks this with `spans.jsonl`; the lines shown during a run don't have it yet.
+- A right answer without any data from a successful tool call, in that turn or an earlier one, came from the model's
+  memory. It is listed as "right, but not from cricstat" and counts as wrong. Refusals and questions back need no data.
+- "look at" lists stated values that are in no tool result. The score doesn't change, because some answers are
+  calculated. It is only a hint: a small number is easily found somewhere in the results by chance.
+
 Claude's fallback to another model after a safety refusal is left off, so that each score belongs to one model.
 
 ## Tests
