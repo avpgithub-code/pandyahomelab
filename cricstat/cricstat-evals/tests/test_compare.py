@@ -25,9 +25,8 @@ def test_pick(path, found):
 
 
 def test_every_shipped_question_about_the_data_has_a_tool_call():
-    """Conversations get theirs with PHL-29."""
-    missing = [c.id for c in load() if c.kind in ("single", "clarify")
-               for f in c.turns[0].expect.facts + c.turns[0].expect.options if f.tool is None]
+    missing = ["%s turn %d" % (c.id, n) for c in load() for n, t in enumerate(c.turns, 1)
+               for f in t.expect.facts + t.expect.options if f.tool is None]
     assert missing == []
 
 

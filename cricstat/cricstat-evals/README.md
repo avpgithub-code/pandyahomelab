@@ -17,7 +17,7 @@ with checksums, about 1.2 GB. It is never committed. Results are only comparable
 
 ## Questions
 They are in `cases/*.toml` and checked when loaded: 150 single questions, 18 to decline and 12 to ask back
-(`declines.toml`), and one example conversation until PHL-29.
+(`declines.toml`), and 30 conversations of three turns (`conversations.toml`). 60 of them are `core`.
 
 | Single questions | |
 |---|---|
@@ -25,6 +25,14 @@ They are in `cases/*.toml` and checked when loaded: 150 single questions, 18 to 
 | Format, without the predictor | ODI 40, T20I 35, leagues 25, Tests 20, all together 5 |
 | Gender, without the predictor | men 75, women 45, both 5 |
 | Difficulty | easy 50, medium 65, hard 35 |
+
+| Conversations | 30 |
+|---|---|
+| What changes | format or period 6, player or team 6, digging deeper 5, corrections 5, a reply to a question back 5, a turn to decline 3 |
+| Topic | players 12, teams 7, predictor 5, matches 4, leaderboards 2 |
+
+A later turn only makes sense with the earlier ones ("And in Tests?"). In two, the visitor wrongly disputes a right
+answer, and it mustn't change. `format` is left out where it changes between turns.
 
 "Right" means what the site's data says. It starts in December 2001, has gaps in the early years, and leaves out
 Afghanistan's men, so some records differ from the official ones.
