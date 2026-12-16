@@ -4,4 +4,6 @@
 - Foundation (PHL-27): question format, frozen data, expected answers from separate SQL, marking in code, scores.
 - 150 single questions, 18 to decline and 12 to ask back (PHL-28), each answer checked against the real tools.
 - 30 conversations of three turns (PHL-29), each answer checked the same way.
+- `run` and `report` commands (PHL-30): tool loop, text-to-SQL baseline, spending cap, resume, traces.
+- `report` doesn't count right answers given from memory, without data from the tools (PHL-30).
 - `compare` command; `format`, `gender` and `tool` fields.

@@ -1,10 +1,10 @@
-"""python -m cricstat_evals snapshot|verify|check|compare"""
+"""python -m cricstat_evals snapshot|verify|check|compare|run|report"""
 import argparse
 import sys
 from collections import Counter
 from pathlib import Path
 
-from cricstat_evals import compare, gold, snapshot
+from cricstat_evals import compare, gold, providers, runs, snapshot
 from cricstat_evals.cases import CASES, load
 
 
@@ -22,6 +22,23 @@ def main(argv=None) -> int:
     s = sub.add_parser("compare", help="check the expected answers against the real tools")
     s.add_argument("snapshot", type=Path)
     s.add_argument("--cases", type=Path, default=CASES)
+    s = sub.add_parser("run", help="ask a model the questions; LLM_* settings choose the model")
+    s.add_argument("snapshot", type=Path)
+    s.add_argument("results", type=Path, help="folder for all runs; the cap is on their total")
+    s.add_argument("name", help="this run's name; the same name again goes on where it stopped")
+    s.add_argument("--cases", type=Path, default=CASES)
+    s.add_argument("--mode", choices=runs.MODES, default="tools")
+    s.add_argument("--core", action="store_true", help="only the core questions")
+    s.add_argument("--kind", action="append", choices=["single", "conversation", "clarify",
+                                                       "refusal"])
+    s.add_argument("--id", action="append")
+    s.add_argument("--limit", type=int, help="this many, spread evenly")
+    s.add_argument("--paid", action="store_true", help="yes, this run costs money")
+    s.add_argument("--cap", type=float, help="dollars, for all runs in the folder together")
+    s = sub.add_parser("report", help="a run's scores, marked again from its saved answers")
+    s.add_argument("snapshot", type=Path)
+    s.add_argument("run", type=Path, help="the run's folder")
+    s.add_argument("--cases", type=Path, default=CASES)
     a = p.parse_args(argv)
     try:
         if a.cmd == "snapshot":
@@ -34,6 +51,14 @@ def main(argv=None) -> int:
             print("%d agree, %d differ, %d without a tool call: %s" % (
                 agreed, len(different), len(unchecked), ", ".join(unchecked) or "-"))
             return 1 if different else 0
+        elif a.cmd == "run":
+            cases = runs.choose(load(a.cases), a.core, a.kind, a.id, a.limit)
+            end = runs.run(cases, a.snapshot, a.results, a.name, providers.settings(), a.mode,
+                           a.cap, a.paid)
+            print(end)
+            return 0 if end == "finished" else 3
+        elif a.cmd == "report":
+            print(runs.report(load(a.cases), a.snapshot, a.run))
         else:
             cases = load(a.cases)
             for c_id, turns in gold.resolve_all(cases, a.snapshot).items():
@@ -44,7 +69,7 @@ def main(argv=None) -> int:
                         "%s%s = %s" % (v.label, " (optional)" if v.optional else "", v.value)
                         for v in g.values + g.options) or "-"))
             print("%d cases: %s" % (len(cases), dict(Counter(c.kind for c in cases))))
-    except (snapshot.SnapshotError, gold.GoldError, ValueError, OSError) as e:
+    except (snapshot.SnapshotError, gold.GoldError, runs.RunError, ValueError, OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 1
     return 0
