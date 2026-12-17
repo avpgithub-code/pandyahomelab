@@ -3,4 +3,5 @@
 ## 0.1.0 (unreleased)
 - Tool foundation (PHL-20): API client, typed inputs, one result shape, 6 KB size limit, registry with JSON schemas.
 - Tools: `resolve_player`, `resolve_team`.
+- `resolve_team`: when a country's men's and women's teams both match, it says the 2027 World Cup is the men's (PHL-31).
 - Predictor tools (PHL-21): `forecast`, `team_rating`, `predictor_info`, `fixtures`. `resolve_team` finds Afghanistan men.

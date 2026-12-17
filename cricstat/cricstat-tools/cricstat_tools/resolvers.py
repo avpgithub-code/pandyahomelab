@@ -99,6 +99,10 @@ def _rated_only(client: ApiClient, args: ResolveTeamArgs) -> Optional[ToolResult
     return None
 
 
+MENS_ONLY = ("The 2027 World Cup is the men's ODI World Cup, and forecast, team_rating and "
+             "fixtures cover men's teams only: for those, use the men's team without asking.")
+
+
 def resolve_team(client: ApiClient, args: ResolveTeamArgs) -> ToolResult:
     found, meta = client.get("/v1/search", q=args.name, type="team", gender=args.gender,
                              limit=SEARCH_LIMIT)
@@ -117,7 +121,8 @@ def resolve_team(client: ApiClient, args: ResolveTeamArgs) -> ToolResult:
               and t["matches"] > max(e["matches"] for e in exact)]
     if len(exact) == 1 and not bigger:
         return _found("team", rows, exact[0], meta)
-    return _candidates(exact + bigger, meta)
+    both = {t["gender"] for t in exact if t["team_type"] == "international"} == {"male", "female"}
+    return _candidates(exact + bigger, meta, reason=MENS_ONLY if both else None)
 
 
 RESOLVE_PLAYER = Tool(
@@ -129,5 +134,6 @@ RESOLVE_PLAYER = Tool(
 RESOLVE_TEAM = Tool(
     "resolve_team",
     "Find a team's slug from its name. Call this before any tool that needs a team. Most "
-    "countries have a men's and a women's team: if the status is 'ambiguous', ask which one.",
+    "countries have a men's and a women's team: if the status is 'ambiguous', ask which one, "
+    "except about the 2027 World Cup, which is the men's.",
     ResolveTeamArgs, resolve_team)

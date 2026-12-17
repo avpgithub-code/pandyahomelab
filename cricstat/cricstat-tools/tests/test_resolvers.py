@@ -103,6 +103,13 @@ def test_long_candidate_lists_are_cut():
     assert r.status == "ambiguous" and r.truncated and len(r.data["candidates"]) == 8
 
 
+def test_men_and_women_say_the_2027_world_cup_is_the_mens(api):
+    r = call(api, "resolve_team", name="India")
+    assert r.status == "ambiguous" and "2027 World Cup is the men's" in r.data["reason"]
+    teams = [("mumbai-indians-men", "Mumbai Indians", 291), ("mumbai-men", "Mumbai", 65)]
+    assert "reason" not in call(search(teams=teams), "resolve_team", name="Mumbai").data
+
+
 def test_mumbai_asks():
     teams = [("mumbai-indians-men", "Mumbai Indians", 291), ("mumbai-men", "Mumbai", 65)]
     r = call(search(teams=teams), "resolve_team", name="Mumbai")
