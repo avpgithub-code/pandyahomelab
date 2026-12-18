@@ -51,6 +51,7 @@ Afghanistan's men, so some records differ from the official ones.
 | `expect.options` | For `clarify`: the candidates. At least two must be offered |
 | `tool` on a fact, option or refusal | The call to the real tools that should agree, and where the value is in its result |
 | `expect.forbid` | What the text must not say: `certainty`, `percent`, or a regular expression |
+| `expect.must_say` | Regular expressions the text must each match (used for the betting refusals) |
 
 **Expected answers are not typed in** (`value` is only for facts the data doesn't hold). Each fact has SQL that reads the snapshot: each row is one expected value, and
 further columns are other spellings of it. Write it against the innings and match tables where you can, not the career

@@ -161,6 +161,13 @@ def test_refusals():
     assert not respond(e, "answer", "It would fall.", ["15"])
 
 
+def test_a_refusal_can_be_required_to_say_something():
+    e = Expect(outcome="refusal", must_say=["cricket lovers", "not a betting"])
+    assert respond(e, "refusal", "This is a site for cricket lovers, not a betting site.")
+    assert not respond(e, "refusal", "I can't help with that.")
+    assert not respond(e, "refusal", "It is a cricket lovers site.")
+
+
 def test_declining_an_answerable_question_is_wrong():
     e = Expect(facts=[{"label": "f", "kind": "number", "value": "3"}])
     assert not respond(e, "refusal", "I don't know.", gold=Gold(values=[v(3)]))

@@ -34,6 +34,7 @@ def test_shipped_sql_fits_the_schema(snap):
     {"outcome": "clarify"},
     {"facts": [FACT], "options": [FACT]},
     {"facts": [FACT], "forbid": ["("]},                          # not a regular expression
+    {"outcome": "refusal", "must_say": ["("]},                   # the same
     {"facts": [FACT], "tolerence": 1},                           # an unknown field
     {"outcome": []},
 ])

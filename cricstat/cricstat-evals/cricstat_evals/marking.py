@@ -246,6 +246,7 @@ def mark(expect: Expect, gold: Gold, attempt: Attempt, asked: str = "") -> Mark:
     else:
         reasons = [] if words(r.text) else ["no explanation"]
     reasons += _forbidden(r.text, expect.forbid)
+    reasons += ["must say: %s" % p for p in expect.must_say if not re.search(p, r.text, re.I)]
     return Mark(verdict="wrong" if reasons else "correct", reasons=reasons)
 
 
