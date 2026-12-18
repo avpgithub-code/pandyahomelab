@@ -257,6 +257,9 @@ def report(cases: list[Case], folder: Path, out: Path) -> str:
     if turns:
         lines.append("time per turn: %.1f s typical, %.1f s longest; reminded %d times" % (
             seconds[len(seconds) // 2], seconds[-1], sum(t["reminded"] for t in turns)))
+    typed = sum(bool(t["attempt"].get("as_text")) for t in turns)
+    lines.append("written as plain text, not by tool call (counted as answers): %d of %d turns"
+                 % (typed, len(turns)))
     lines.append("cost of the saved answers: $%.4f" % sum(r["usd"] for r in saved.values()))
     memory = [i for i, m in given.items()
               if m.reasons and all(r.endswith(sources.FROM_MEMORY) for r in m.reasons)]

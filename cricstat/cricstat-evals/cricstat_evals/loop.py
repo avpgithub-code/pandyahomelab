@@ -1,6 +1,7 @@
 """One question: the model calls tools until it submits an answer. No agent framework; the LangGraph
 agent (PHL-4) is measured against this."""
 import json
+import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -32,6 +33,18 @@ class Submission(BaseModel):
 
 SUBMIT_TOOL = {"name": SUBMIT, "description": "Give your reply to the visitor. Every turn ends "
                "with exactly one call to this.", "input_schema": Submission.model_json_schema()}
+
+
+def as_written(text: str) -> Submission | None:
+    """A complete, valid answer the model wrote as plain JSON text instead of calling SUBMIT.
+    Only the whole message counts (a code fence around it is fine), never JSON inside a sentence."""
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
+    if not t.startswith("{"):
+        return None
+    try:
+        return Submission.model_validate_json(t)
+    except ValidationError:
+        return None
 
 
 class Toolset(NamedTuple):
@@ -108,6 +121,10 @@ class Conversation:
                     problem = "; ".join("%s: %s" % (".".join(map(str, x["loc"])) or "input",
                                                     x["msg"]) for x in e.errors())
             elif not reply.calls:
+                written = as_written(reply.text)
+                if written:
+                    return Attempt(status="ok", response=Response(**written.model_dump()),
+                                   as_text=True)
                 problem = "no call to " + SUBMIT
             if problem:
                 if turn.reminded:

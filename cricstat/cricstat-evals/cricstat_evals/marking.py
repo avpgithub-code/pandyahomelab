@@ -39,6 +39,7 @@ class Attempt(BaseModel):
     status: Literal["ok", "unreadable", "truncated", "timeout", "error"]
     response: Response | None = None
     detail: str | None = None
+    as_text: bool = False        # a valid answer written as plain JSON text, no tool call
 
 
 class Mark(BaseModel):

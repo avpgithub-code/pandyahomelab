@@ -147,6 +147,17 @@ def test_one_reminder_then_it_counts_as_unreadable(tmp_path, first):
     assert talk(tmp_path, first)[0].ask("How many?").attempt.status == "unreadable"
 
 
+def test_a_whole_valid_answer_written_as_text_counts_and_is_flagged(tmp_path):
+    body = json.dumps(ANSWER)
+    for text in (body, "```json\n%s\n```" % body):
+        t = talk(tmp_path, says(text=text))[0].ask("How many?")
+        assert t.attempt.status == "ok" and t.attempt.as_text and not t.reminded
+        assert t.attempt.response.values == ["7"]
+    for text in ("It is 7. " + body, '{"outcome": "maybe", "values": [], "text": "x"}', "{}"):
+        t = talk(tmp_path, says(text=text), says(submit()))[0].ask("How many?")
+        assert t.reminded and not t.attempt.as_text      # a sentence or bad form: reminded
+
+
 def test_output_the_server_cannot_read_is_the_models_fault(tmp_path):
     garbled = ModelError("HTTP 400", garbled=True)
     c, script, _ = talk(tmp_path, garbled, says(submit()))
