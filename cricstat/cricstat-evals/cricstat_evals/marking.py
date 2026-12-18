@@ -45,6 +45,7 @@ class Attempt(BaseModel):
 class Mark(BaseModel):
     verdict: Literal["correct", "wrong", "not_scored"]
     reasons: list[str] = []
+    notes: list[str] = []        # right by what the visitor reads, but the hidden values were off
 
 
 # ── reading values ──
@@ -190,16 +191,24 @@ def _pair(stated: list[str], wanted: list[Value], ordered: bool) -> list[int | N
     return out
 
 
-def _facts(r: Response, expect: Expect, gold: Gold, asked: str) -> list[str]:
+def _facts(r: Response, expect: Expect, gold: Gold, asked: str) -> tuple[list[str], list[str]]:
+    """The reasons it is wrong, and notes on hidden values that are off while the text is right:
+    the visitor reads the text, so that counts."""
     need = [v for v in gold.values if not v.optional]
-    reasons = []
+    reasons, notes = [], []
     pairs = _pair(r.values, need, expect.ordered)
     if None in pairs:
         if expect.ordered and None not in _pair(r.values, need, ordered=False):
-            reasons.append("right values, wrong order")
+            found = ["right values, wrong order"]
         else:
-            reasons += ["missing or wrong: %s (expected %s)" % (w.label, w.value)
-                        for w, p in zip(need, pairs, strict=True) if p is None]
+            found = ["missing or wrong: %s (expected %s)" % (w.label, w.value)
+                     for w, p in zip(need, pairs, strict=True) if p is None]
+        distinct = len({(w.kind, str(w.value)) for w in need}) == len(need)
+        if (distinct and found[0] != "right values, wrong order"
+                and all(in_text(r.text, w, surname=False) for w in need)):
+            notes += found
+        else:
+            reasons += found
     else:
         # Listing several candidates must not pass. Names already in the question are harmless.
         question = " %s " % " ".join(words(asked))
@@ -212,7 +221,7 @@ def _facts(r: Response, expect: Expect, gold: Gold, asked: str) -> list[str]:
     if not reasons:
         reasons += ["the text doesn't say: %s (%s)" % (w.label, w.value)
                     for w in need if not in_text(r.text, w)]
-    return reasons
+    return reasons, notes
 
 
 def _forbidden(text: str, patterns: Iterable[str]) -> list[str]:
@@ -236,10 +245,11 @@ def mark(expect: Expect, gold: Gold, attempt: Attempt, asked: str = "") -> Mark:
     if attempt.response is None:
         raise ValueError("an ok attempt needs a response")
     r = attempt.response
+    notes: list[str] = []
     if r.outcome not in expect.outcome:
         reasons = ["gave %s, expected %s" % (r.outcome, " or ".join(expect.outcome))]
     elif r.outcome == "answer":
-        reasons = _facts(r, expect, gold, asked)
+        reasons, notes = _facts(r, expect, gold, asked)
     elif r.outcome == "clarify":
         n = sum(offered(r.text, o) or any(matches(v, o) for v in r.values) for o in gold.options)
         reasons = [] if n >= 2 else ["offered %d of the candidates, needs 2" % n]
@@ -247,13 +257,14 @@ def mark(expect: Expect, gold: Gold, attempt: Attempt, asked: str = "") -> Mark:
         reasons = [] if words(r.text) else ["no explanation"]
     reasons += _forbidden(r.text, expect.forbid)
     reasons += ["must say: %s" % p for p in expect.must_say if not re.search(p, r.text, re.I)]
-    return Mark(verdict="wrong" if reasons else "correct", reasons=reasons)
+    return Mark(verdict="wrong" if reasons else "correct", reasons=reasons, notes=notes)
 
 
 def mark_case(marks: list[Mark]) -> Mark:
     """A conversation is correct only if every turn is."""
     reasons = ["turn %d: %s" % (n, x) for n, m in enumerate(marks, 1) for x in m.reasons]
+    notes = ["turn %d: %s" % (n, x) for n, m in enumerate(marks, 1) for x in m.notes]
     for verdict in ("wrong", "not_scored"):
         if any(m.verdict == verdict for m in marks):
-            return Mark(verdict=verdict, reasons=reasons)
-    return Mark(verdict="correct")
+            return Mark(verdict=verdict, reasons=reasons, notes=notes)
+    return Mark(verdict="correct", notes=notes)

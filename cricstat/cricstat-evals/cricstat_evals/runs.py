@@ -260,6 +260,9 @@ def report(cases: list[Case], folder: Path, out: Path) -> str:
     typed = sum(bool(t["attempt"].get("as_text")) for t in turns)
     lines.append("written as plain text, not by tool call (counted as answers): %d of %d turns"
                  % (typed, len(turns)))
+    hidden = [i for i, m in given.items() if m.notes]
+    lines.append("right by the visible text, hidden values off (counted as right): %s" % (
+        "%d: %s" % (len(hidden), ", ".join(hidden)) if hidden else "none"))
     lines.append("cost of the saved answers: $%.4f" % sum(r["usd"] for r in saved.values()))
     memory = [i for i, m in given.items()
               if m.reasons and all(r.endswith(sources.FROM_MEMORY) for r in m.reasons)]

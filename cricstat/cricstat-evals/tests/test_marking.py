@@ -29,7 +29,7 @@ def ok(*a, **kw):
     (15209, 15209, True),
     (15209, "15209.0", True),
     (15209, "15,200", False),                # a whole number is exact
-    (15209, "about 15,209 runs", False),     # a value is the figure alone
+    (15209, "about 15,209 runs", True),      # the text is right; the hidden value is only noted
     (254, "254*", True),                     # not out
     (58.2720306, "58.27", True),
     (58.2720306, "58.3", True),
@@ -87,7 +87,7 @@ def test_other_spellings_and_accents():
     ("New Zealand", "Zealand", False),
 ])
 def test_teams(want, stated, right):
-    assert ok([v(want, "team")], [stated], text="It was %s." % want) is right
+    assert ok([v(want, "team")], [stated], text="It was %s." % stated) is right
 
 
 @pytest.mark.parametrize("stated", ["2023-11-19", "19 November 2023", "November 19, 2023",
@@ -166,6 +166,21 @@ def test_a_refusal_can_be_required_to_say_something():
     assert respond(e, "refusal", "This is a site for cricket lovers, not a betting site.")
     assert not respond(e, "refusal", "I can't help with that.")
     assert not respond(e, "refusal", "It is a cricket lovers site.")
+
+
+def test_the_text_counts_when_the_hidden_values_are_off():
+    e = Expect(facts=[{"label": "f", "kind": "number", "value": "2402"}])
+    g = Gold(values=[v(2402)])
+    for values in ([""], [], ["24"]):
+        m = mark(e, g, Attempt(status="ok", response=Response(
+            outcome="answer", values=values, text="She has 2,402 runs.")), "q")
+        assert m.verdict == "correct" and m.notes
+    m = mark(e, g, Attempt(status="ok", response=Response(
+        outcome="answer", values=[""], text="She has plenty.")), "q")
+    assert m.verdict == "wrong" and not m.notes
+    m = mark(e, g, Attempt(status="ok", response=Response(
+        outcome="answer", values=["2402"], text="She has 2,402 runs.")), "q")
+    assert m.verdict == "correct" and not m.notes
 
 
 def test_declining_an_answerable_question_is_wrong():
