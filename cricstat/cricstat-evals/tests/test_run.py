@@ -472,6 +472,9 @@ def test_chat_completions():
     (400, "bad", {"too_long": False, "fatal": False, "garbled": False}),
     (400, "The model produced output that does not match the expected peg-native format",
      {"garbled": True, "retry": False}),
+    (400, '{"error":"Engine protocol predict request failed: fetch failed"}',
+     {"retry": True, "wait": 10.0, "garbled": False}),
+    (400, "Error: Channel Error", {"retry": True, "wait": 10.0}),
     (200, "<html>", {"billed": True, "retry": False})])
 def test_refusals_are_understood(status, body, expected):
     p = providers.OpenAIStyle(FREE.model_copy(update={"base_url": "http://x"}), "",

@@ -155,9 +155,14 @@ def _refused(status: int, body: str, headers: Mapping[str, str]) -> ModelError:
     except ValueError:
         wait = 0
     low = body.lower()
+    # LM Studio's engine sometimes drops one request (HTTP 400 "fetch failed" / "Channel Error")
+    # and works again a moment later, so that one is tried again after a pause.
+    dropped = status == 400 and ("fetch failed" in low or "channel error" in low)
+    if dropped:
+        wait = max(wait, 10.0)
     return ModelError(
         "HTTP %d: %s" % (status, body[:300]), wait=wait, billed=status in (408, 504),
-        retry=status in (408, 409, 429) or status >= 500,
+        retry=dropped or status in (408, 409, 429) or status >= 500,
         fatal=status in (401, 402, 403, 404),
         # LM Studio, when gpt-oss breaks its own format for calls and answers.
         garbled=status == 400 and "model produced output that does not match" in low,
