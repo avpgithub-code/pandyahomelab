@@ -138,7 +138,7 @@ RESOLVE_PLAYER = Tool(
     "resolve_player",
     "Find a cricketer's player_id from a name. Call this before any tool that needs a player_id. "
     "If the status is 'ok', use that player: it is the most-played, and the other names that fit "
-    "are in 'alternatives'. If the status is 'ambiguous', ask the visitor which candidate they mean.",
+    "are in 'alternatives'. If the status is 'ambiguous', ask which candidate they mean.",
     ResolvePlayerArgs, resolve_player)
 
 RESOLVE_TEAM = Tool(
