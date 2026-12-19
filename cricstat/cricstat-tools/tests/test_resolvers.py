@@ -38,10 +38,11 @@ def test_gender_reaches_the_api(api):
     assert call(api, "resolve_player", name="IndW 2", gender="male").status == "not_found"
 
 
-def test_team_needs_gender_when_both_exist(api):
+def test_team_defaults_to_men_when_both_exist(api):
     r = call(api, "resolve_team", name="india")
-    assert r.status == "ambiguous"
-    assert {t["slug"] for t in r.data["candidates"]} == {"india-men", "india-women"}
+    assert r.status == "ok" and r.data["team"]["slug"] == "india-men"
+    assert r.data["alternatives"][0]["slug"] == "india-women"
+    assert "men's team was chosen" in r.data["note"]
     r = call(api, "resolve_team", name="india", gender="female")
     assert r.status == "ok" and r.data["team"]["slug"] == "india-women"
 
@@ -57,8 +58,8 @@ def search(players=(), teams=()):
             "players": [{"player_id": "%08x" % i, "name": n, "full_name": n, "match": m,
                          "gender": "male", "main_team": t, "matches": c, "years": "2008–2026"}
                         for i, (n, t, c, m) in enumerate(players)],
-            "teams": [{"slug": s, "name": n, "gender": "male", "team_type": "club", "matches": c}
-                      for s, n, c in teams]}})
+            "teams": [{"slug": s, "name": n, "gender": (g or ["male"])[0], "team_type": "club",
+                       "matches": c} for s, n, c, *g in teams]}})
     return ApiClient(http=httpx.Client(transport=httpx.MockTransport(reply),
                                        base_url="http://api"))
 
@@ -109,7 +110,7 @@ def test_long_candidate_lists_are_cut():
 
 def test_men_and_women_say_the_2027_world_cup_is_the_mens(api):
     r = call(api, "resolve_team", name="India")
-    assert r.status == "ambiguous" and "2027 World Cup is the men's" in r.data["reason"]
+    assert r.status == "ok" and r.data["team"]["gender"] == "male"
     teams = [("mumbai-indians-men", "Mumbai Indians", 291), ("mumbai-men", "Mumbai", 65)]
     assert "reason" not in call(search(teams=teams), "resolve_team", name="Mumbai").data
 
@@ -175,3 +176,11 @@ def test_a_modern_player_who_shares_a_first_name_is_not_a_legend():
     from cricstat_tools.legends import legend_for
     for name in ("Imran", "Viv", "Kapil", "Greg", "Virat Kohli", "Ben Stokes"):
         assert legend_for(name) is None
+
+
+def test_a_club_with_both_sides_defaults_to_men_and_women_can_still_be_asked_for():
+    teams = [("trent-rockets-men", "Trent Rockets", 60),
+             ("trent-rockets-women", "Trent Rockets", 55, "female")]
+    r = call(search(teams=teams), "resolve_team", name="Trent Rockets")
+    assert r.status == "ok" and r.data["team"]["slug"] == "trent-rockets-men"
+    assert r.data["alternatives"][0]["slug"] == "trent-rockets-women" and r.data["note"]
