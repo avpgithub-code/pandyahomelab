@@ -513,3 +513,19 @@ def test_the_claude_api():
     with pytest.raises(ModelError) as e:
         p.send(p.request("sys", [], ITEMS[:1]), 5)
     assert e.value.retry and e.value.wait == 9 and not e.value.billed and len(sent) == 3
+
+
+def test_did_you_mean_is_added_in_code_once_and_only_to_answers():
+    from cricstat_evals.loop import Submission, Turn, with_follow_up
+    result = ('{"status":"ok","data":{"player":{"name":"Sam Curran","team":"England",'
+              '"matches":509},"alternatives":[{"name":"Tom Curran","team":"England",'
+              '"matches":426}]}}')
+    turn = Turn(ask="q", attempt=Attempt(status="ok"), started="", seconds=0, steps=[
+        {"kind": "tool", "name": "resolve_player", "result": result},
+        {"kind": "tool", "name": "resolve_player", "result": result}])
+    said = with_follow_up(turn, Submission(outcome="answer", values=["75"], text="Sam has 75."))
+    assert said.text == "Sam has 75. Did you mean Tom Curran (England)?"
+    again = with_follow_up(turn, said)
+    assert again.text == said.text
+    ask = Submission(outcome="clarify", values=["a"], text="Which one?")
+    assert with_follow_up(turn, ask).text == "Which one?"

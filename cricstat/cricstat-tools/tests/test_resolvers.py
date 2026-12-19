@@ -130,3 +130,33 @@ def test_bad_arguments_never_reach_the_api(args):
     api = ApiClient(http=httpx.Client(transport=httpx.MockTransport(fail), base_url="http://api"))
     r = TOOLS.call(api, "resolve_player", args)
     assert r.status == "unsupported" and r.data["reason"]
+
+
+def test_a_legend_from_before_the_data_is_not_found_and_says_so():
+    r = call(search([]), "resolve_player", name="Bradman")
+    assert r.status == "not_found" and "December 2001" in r.data["reason"]
+    assert "Don Bradman" in r.data["reason"]
+
+
+def test_a_namesake_of_a_legend_is_flagged_not_taken_for_him():
+    r = call(search([("Rohan Gavaskar", "India", 9, WORD)]), "resolve_player", name="Gavaskar")
+    assert r.status == "ok" and r.data["player"]["name"] == "Rohan Gavaskar"
+    assert "Sunil Gavaskar" in r.data["note"] and "Only 9 matches" in r.data["note"]
+
+
+def test_a_common_surname_is_not_a_legend():
+    from cricstat_tools.legends import legend_for
+    assert legend_for("Richards") is None and legend_for("Kapil Dev")
+    assert legend_for("Hobbs")[0] == "Jack Hobbs"
+
+
+def test_did_you_mean_names_the_runner_up_unless_it_is_tiny():
+    from cricstat_tools.resolvers import did_you_mean
+    sam = {"name": "Sam Curran", "team": "England", "matches": 509}
+    tom = {"name": "Tom Curran", "team": "England", "matches": 426}
+    tiny = {"name": "Rohit Sharma", "team": "Haryana", "matches": 25}
+    said = did_you_mean({"player": sam, "alternatives": [tom]})
+    assert said == "Did you mean Tom Curran (England)?"
+    assert did_you_mean({"player": sam, "alternatives": [tiny]}) is None
+    assert did_you_mean({"player": sam, "alternatives": []}) is None
+    assert did_you_mean({"candidates": []}) is None

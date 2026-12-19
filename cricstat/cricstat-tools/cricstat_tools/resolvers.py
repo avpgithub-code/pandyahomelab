@@ -5,6 +5,7 @@ from pydantic import Field
 from typing_extensions import Annotated, Literal
 
 from cricstat_tools.client import ApiClient
+from cricstat_tools.legends import DATA_STARTS, gone, legend_for
 from cricstat_tools.registry import Args, Tool
 from cricstat_tools.result import ToolError, ToolResult, fit
 
@@ -54,11 +55,11 @@ def _found(key: str, rows: List[dict], chosen: dict, meta: dict,
     return ToolResult(status="ok", data=data, meta=meta, truncated=cut)
 
 
-CHOSEN = ("Several players fit this name and the most-played was chosen. Answer for him, then end "
-          "by asking 'Did you mean <the next one in alternatives>?'")
+CHOSEN = ("Several players fit this name and the most-played was chosen. Answer for him or her. "
+          "The reply gets a 'Did you mean <the next one>?' line added, so don't ask it yourself.")
 
 
-def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
+def _resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     found, meta = client.get("/v1/search", q=args.name, type="player", gender=args.gender,
                              limit=SEARCH_LIMIT)
     # The closest kind of match wins: exact, then a name or surname starting with it, then the rest.
@@ -87,6 +88,40 @@ def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     if clear and best < 2:
         return _found("player", rows, pool[0], meta, CHOSEN)
     return _candidates(pool, meta)
+
+
+OFFER_SHARE = 0.25     # a runner-up with under a quarter of the matches isn't offered
+
+
+def did_you_mean(data) -> Optional[str]:
+    """'Did you mean X?' for a resolve_player result that chose one player, or None."""
+    if not isinstance(data, dict) or not data.get("player") or not data.get("alternatives"):
+        return None
+    chosen = data["player"]
+    for a in data["alternatives"]:
+        if a["matches"] >= OFFER_SHARE * chosen["matches"]:
+            return "Did you mean %s%s?" % (a["name"], " (%s)" % a["team"] if a.get("team") else "")
+    return None
+
+
+def _add_note(r: ToolResult, note: str) -> ToolResult:
+    if isinstance(r.data, dict):
+        r.data["note"] = (r.data["note"] + " " if r.data.get("note") else "") + note
+    return r
+
+
+def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
+    r = _resolve_player(client, args)
+    legend = legend_for(args.name)
+    if r.status == "not_found" and legend:
+        r.data = {"reason": gone(*legend)}
+    elif legend:
+        _add_note(r, "Not to be confused with: " + gone(*legend))
+    if r.status == "ok" and r.data["player"]["matches"] < CLEAR_MATCHES:
+        _add_note(r, "Only %d matches in the data, which starts in %s. If the visitor meant a "
+                     "famous older player, say that player is not in the data and who you "
+                     "found instead." % (r.data["player"]["matches"], DATA_STARTS))
+    return r
 
 
 def _rated_only(client: ApiClient, args: ResolveTeamArgs) -> Optional[ToolResult]:
