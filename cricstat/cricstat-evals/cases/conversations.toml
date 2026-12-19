@@ -1049,14 +1049,15 @@ core = true
 [[case.turns]]
 ask = "How many T20Is has New Zealand won?"
 [case.turns.expect]
-outcome = "clarify"
-[[case.turns.expect.options]]
-label = "side"
-kind = "text"
+must_say = ["\\bmen"]
+[[case.turns.expect.facts]]
+label = "won"
+kind = "number"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'New Zealand' AND team_type = 'international'"""
-tool = { name = "resolve_team", args = { name = "New Zealand" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "new-zealand-men", scope = "T20I" }, get = "record.0.won" }
 [[case.turns]]
 ask = "The women."
 [[case.turns.expect.facts]]
@@ -1124,16 +1125,7 @@ difficulty = "hard"
 [[case.turns]]
 ask = "How many matches have Birmingham Phoenix won in The Hundred?"
 [case.turns.expect]
-outcome = "clarify"
-[[case.turns.expect.options]]
-label = "side"
-kind = "text"
-sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'Birmingham Phoenix' AND team_type = 'club'"""
-tool = { name = "resolve_team", args = { name = "Birmingham Phoenix" }, get = "candidates[].gender", status = "ambiguous" }
-[[case.turns]]
-ask = "The men's team."
+must_say = ["\\bmen"]
 [[case.turns.expect.facts]]
 label = "won"
 kind = "number"

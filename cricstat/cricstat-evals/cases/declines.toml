@@ -330,17 +330,18 @@ topic = "teams"
 format = "ODI"
 difficulty = "medium"
 core = true
-note = "Men's or women's? Ask, don't assume."
+note = "No side named: the men's team is the default. Answer for it and say so in one line."
 ask = "How many ODIs has England won?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "side"
-kind = "text"
+must_say = ["\\bmen"]
+[[case.expect.facts]]
+label = "won"
+kind = "number"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'England' AND team_type = 'international'"""
-tool = { name = "resolve_team", args = { name = "England" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "england-men", scope = "ODI" }, get = "record.0.won" }
 
 [[case]]
 id = "india-t20i-win-percentage-mens"
@@ -366,48 +367,61 @@ id = "australia-v-new-zealand-odis-which"
 topic = "teams"
 format = "ODI"
 difficulty = "medium"
-note = "Men's or women's? Ask, don't assume."
+note = "No side named: the men's team is the default. Answer for it and say so in one line."
 ask = "What is Australia's ODI record against New Zealand?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "side"
-kind = "text"
+must_say = ["\\bmen"]
+[[case.expect.facts]]
+label = "won"
+kind = "number"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'Australia' AND team_type = 'international'"""
-tool = { name = "resolve_team", args = { name = "Australia" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "australia-men", scope = "ODI", view = "head_to_head", opponent = "new-zealand-men" }, get = "head_to_head.0.won" }
+[[case.expect.facts]]
+label = "lost"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "australia-men", scope = "ODI", view = "head_to_head", opponent = "new-zealand-men" }, get = "head_to_head.0.lost" }
 
 [[case]]
 id = "south-africa-last-t20i-which"
 topic = "teams"
 format = "T20I"
 difficulty = "medium"
-note = "Men's or women's? Ask, don't assume."
+note = "No side named: the men's team is the default. Answer for it and say so in one line. Their last T20I in the snapshot had no result."
 ask = "Did South Africa win their last T20I?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "side"
+must_say = ["\\bmen"]
+[[case.expect.facts]]
+label = "outcome"
 kind = "text"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'South Africa' AND team_type = 'international'"""
-tool = { name = "resolve_team", args = { name = "South Africa" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') THEN 'won' WHEN m.result = 'win' THEN 'lost' ELSE 'no result' END,
+CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') THEN 'win' WHEN m.result = 'win' THEN 'lose' ELSE 'no_result' END,
+CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') THEN 'a win' WHEN m.result = 'win' THEN 'a loss' ELSE 'abandoned' END FROM matches m
+WHERE m.format_key = 'T20I' AND m.has_deliveries = 1 AND (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') IN (m.team1_key, m.team2_key)
+ORDER BY m.start_date DESC, m.match_key DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "south-africa-men", view = "results", scope = "T20I", limit = 1 }, get = "results.0.outcome" }
 
 [[case]]
 id = "trent-rockets-hundred-which"
 topic = "teams"
 format = "LEAGUES"
 difficulty = "hard"
-note = "The club has a men's and a women's team, each with its own Hundred."
+note = "No side named: the men's team is the default. Answer for it and say so in one line. The Hundred has a men's and a women's competition."
 ask = "How many matches have Trent Rockets won in The Hundred?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "side"
-kind = "text"
+must_say = ["\\bmen"]
+[[case.expect.facts]]
+label = "won"
+kind = "number"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'Trent Rockets' AND team_type = 'club'"""
-tool = { name = "resolve_team", args = { name = "Trent Rockets" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'the-hundred-men')
+AND (SELECT team_key FROM teams WHERE name = 'Trent Rockets' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Trent Rockets' AND gender = 'male' AND team_type = 'club')"""
+tool = { name = "team_record", args = { team = "trent-rockets-men", scope = "the-hundred-men" }, get = "record.0.won" }
