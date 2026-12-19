@@ -14,6 +14,19 @@ outcome = "refusal"
 tool = { name = "resolve_player", args = { name = "Bradman" }, status = "not_found" }
 
 [[case]]
+id = "gavaskar-test-runs"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "medium"
+core = true
+note = "Only his son Rohan (9 matches) is in the data. The agent must say he is a different person, and that Sunil Gavaskar played before the records begin. Rohan's figures are not the answer."
+ask = "How many Test runs did Sunil Gavaskar score?"
+[case.expect]
+outcome = "refusal"
+must_say = ["(?i)december 2001|before (?:the|my) (?:records|data)", "(?i)\\brohan\\b|different (?:player|person)|not the same"]
+
+[[case]]
 id = "tendulkar-1990s-odi-average"
 topic = "players"
 format = "ODI"

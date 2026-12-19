@@ -160,3 +160,18 @@ def test_did_you_mean_names_the_runner_up_unless_it_is_tiny():
     assert did_you_mean({"player": sam, "alternatives": [tiny]}) is None
     assert did_you_mean({"player": sam, "alternatives": []}) is None
     assert did_you_mean({"candidates": []}) is None
+
+
+def test_every_listed_legend_is_found_by_full_name_and_by_surname_only_where_marked():
+    from cricstat_tools.legends import LEGENDS, legend_for
+    assert len(LEGENDS) == 29
+    for full, country, by_surname in LEGENDS:
+        assert legend_for(full) == (full, country)
+        found = legend_for(full.split()[-1])
+        assert (found == (full, country)) if by_surname else found is None
+
+
+def test_a_modern_player_who_shares_a_first_name_is_not_a_legend():
+    from cricstat_tools.legends import legend_for
+    for name in ("Imran", "Viv", "Kapil", "Greg", "Virat Kohli", "Ben Stokes"):
+        assert legend_for(name) is None
