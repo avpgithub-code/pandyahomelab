@@ -344,21 +344,23 @@ CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'E
 tool = { name = "resolve_team", args = { name = "England" }, get = "candidates[].gender", status = "ambiguous" }
 
 [[case]]
-id = "india-t20i-win-percentage-which"
+id = "india-t20i-win-percentage-mens"
 topic = "teams"
 format = "T20I"
+gender = "male"
 difficulty = "medium"
-note = "Men's or women's? Ask, don't assume."
+note = "India with no side named means the men's team: answer, and say so."
 ask = "What is India's T20I win percentage?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "side"
-kind = "text"
+must_say = ["\\bmen"]
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'India' AND team_type = 'international'"""
-tool = { name = "resolve_team", args = { name = "India" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "india-men", scope = "T20I" }, get = "record.0.win_pct" }
 
 [[case]]
 id = "australia-v-new-zealand-odis-which"
