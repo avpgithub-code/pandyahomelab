@@ -325,6 +325,21 @@ WHERE player_id = 'dbe50b21' AND is_super_over = 0 AND format_key = 'T20I'"""
 tool = { name = "player_stats", args = { player_id = "dbe50b21", scope = "T20I" }, get = "bowling.wickets" }
 
 [[case]]
+id = "khan-t20i-wickets-which"
+topic = "players"
+format = "T20I"
+difficulty = "medium"
+note = "Rashid Khan (410 matches) and Shadab Khan (406) are within 10% of each other, so the most-played rule says ask which one."
+ask = "How many T20I wickets has Khan taken?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "candidates"
+kind = "name"
+sql = "SELECT 'Rashid Khan', 'Rashid' UNION ALL SELECT 'Shadab Khan', 'Shadab'"
+tool = { name = "resolve_player", args = { name = "Khan" }, get = "candidates[].name", status = "ambiguous" }
+
+[[case]]
 id = "england-odi-wins-which"
 topic = "teams"
 format = "ODI"
