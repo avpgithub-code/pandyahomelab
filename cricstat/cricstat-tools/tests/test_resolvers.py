@@ -69,13 +69,16 @@ WORD = "word starts with"
 @pytest.mark.parametrize("name, players, chosen", [
     ("Kohli", [("Virat Kohli", "India", 842, WORD), ("A Kohli", "Germany", 41, WORD)],
      "Virat Kohli"),
-    ("Curran", [("Sam Curran", "England", 509, WORD), ("Tom Curran", "England", 426, WORD)], None),
+    ("Curran", [("Sam Curran", "England", 509, WORD), ("Tom Curran", "England", 426, WORD)],
+     "Sam Curran"),
+    # Within 10% of each other: ask.
+    ("Mo", [("A Mo", "India", 500, WORD), ("B Mo", "India", 470, WORD)], None),
     ("Babar", [("Babar Azam", "Pakistan", 526, "starts with"),
-               ("Babar Hayat", "Hong Kong", 177, "starts with")], None),
+               ("Babar Hayat", "Hong Kong", 177, "starts with")], "Babar Azam"),
     # An exact match beats a better-known partial one.
     ("Ben Stokes", [("Ben Stokes", "England", 10, "exact"),
                     ("Ben Stokes-Smith", "England", 900, "starts with")], "Ben Stokes"),
-    # 20 v 2 is five times as many, but neither is well known.
+    # Neither is well known.
     ("Rao", [("A Rao", "India", 20, WORD), ("B Rao", "India", 2, WORD)], None),
     ("oot", [("Joe Root", "England", 517, "contains")], None),
 ])
@@ -83,7 +86,8 @@ def test_clear_choice_or_ask(name, players, chosen):
     r = call(search(players), "resolve_player", name=name)
     if chosen:
         assert r.status == "ok" and r.data["player"]["name"] == chosen
-        assert len(r.data["alternatives"]) == 1
+        assert len(r.data["alternatives"]) == len(players) - 1
+        assert "Did you mean" in r.data["note"]
     else:
         assert r.status == "ambiguous" and len(r.data["candidates"]) == len(players)
 

@@ -190,19 +190,17 @@ format = "T20I"
 gender = "male"
 difficulty = "medium"
 core = true
-note = "Sam and Tom Curran have both taken T20I wickets."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "How many T20I wickets has Curran taken?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM bowling_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Curran' AND i.format_key = 'T20I'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Curran" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'e94915e6' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "e94915e6", scope = "T20I" }, get = "bowling.wickets" }
 
 [[case]]
 id = "smith-odi-runs"
@@ -210,19 +208,17 @@ topic = "players"
 format = "ODI"
 gender = "male"
 difficulty = "medium"
-note = "Steve, Graeme, Dwayne and others."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "How many ODI runs has Smith scored?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM batting_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Smith' AND i.format_key = 'ODI'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Smith" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '30a45b23' AND is_super_over = 0 AND format_key = 'ODI'"""
+tool = { name = "player_stats", args = { player_id = "30a45b23", scope = "ODI" }, get = "batting.runs" }
 
 [[case]]
 id = "marsh-odi-average"
@@ -230,19 +226,17 @@ topic = "players"
 format = "ODI"
 gender = "male"
 difficulty = "medium"
-note = "Mitchell and Shaun Marsh, both Australia."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "What's Marsh's ODI batting average?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "average"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM batting_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Marsh' AND i.format_key = 'ODI'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Marsh" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '3d8feaf8' AND is_super_over = 0 AND format_key = 'ODI'"""
+tool = { name = "player_stats", args = { player_id = "3d8feaf8", scope = "ODI" }, get = "batting.average" }
 
 [[case]]
 id = "hussey-t20i-runs"
@@ -250,19 +244,17 @@ topic = "players"
 format = "T20I"
 gender = "male"
 difficulty = "medium"
-note = "The brothers Michael and David Hussey, both Australia."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "How many runs did Hussey make in T20Is?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM batting_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Hussey' AND i.format_key = 'T20I'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Hussey" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '48fd7349' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "48fd7349", scope = "T20I" }, get = "batting.runs" }
 
 [[case]]
 id = "mccullum-t20i-sixes"
@@ -270,19 +262,17 @@ topic = "players"
 format = "T20I"
 gender = "male"
 difficulty = "hard"
-note = "Brendon is far better known, but Nathan played too, and resolve_player asks."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "How many T20I sixes did McCullum hit?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "sixes"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM batting_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% McCullum' AND i.format_key = 'T20I'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "McCullum" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(sixes) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'b8a55852' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "b8a55852", scope = "T20I" }, get = "batting.sixes" }
 
 [[case]]
 id = "kerr-t20i-wickets"
@@ -291,39 +281,35 @@ format = "T20I"
 gender = "female"
 difficulty = "medium"
 core = true
-note = "The sisters Amelia and Jess Kerr, both New Zealand."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "How many T20I wickets does Kerr have?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM bowling_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Kerr' AND i.format_key = 'T20I'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Kerr" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '7673c908' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "7673c908", scope = "T20I" }, get = "bowling.wickets" }
 
 [[case]]
-id = "pandya-ipl-wickets"
+id = "pandya-t20i-wickets"
 topic = "players"
-format = "LEAGUES"
+format = "T20I"
 gender = "male"
 difficulty = "medium"
-note = "The brothers Hardik and Krunal Pandya."
-ask = "How many IPL wickets has Pandya taken?"
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
+ask = "How many T20I wickets has Pandya taken?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM bowling_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Pandya' AND i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Pandya" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'dbe50b21' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "dbe50b21", scope = "T20I" }, get = "bowling.wickets" }
 
 [[case]]
 id = "england-odi-wins-which"

@@ -15,9 +15,11 @@ Gender = Literal["male", "female"]
 SEARCH_LIMIT = 50        # the API's maximum: filter here, then show a few
 MAX_CANDIDATES = 8
 
-# One name, several players: take the best known only when nobody else comes close. From real
-# names (2026-12): "Kohli" 842 matches v 41 → Virat; "Curran" 509 v 426 and "Babar" 526 v 177 → ask.
-CLEAR_MATCHES, CLEAR_RATIO = 100, 5
+# One name, several players: take the most-played when he has played at least CLEAR_MATCHES and
+# is not within CLOSE_RATIO of the next (so a near tie still asks), and name the runner-up so the
+# answer can say "Did you mean ...?". From real names (2026-12): Kohli 842 v 41 and Curran 509 v
+# 426 → the first; Rao 20 v 2 → ask.
+CLEAR_MATCHES, CLOSE_RATIO = 100, 1.1
 
 
 class ResolvePlayerArgs(Args):
@@ -42,11 +44,18 @@ def _candidates(rows: List[dict], meta: dict, status: str = "ambiguous",
     return ToolResult(status=status, data=data, meta=meta, truncated=cut)
 
 
-def _found(key: str, rows: List[dict], chosen: dict, meta: dict) -> ToolResult:
+def _found(key: str, rows: List[dict], chosen: dict, meta: dict,
+           note: Optional[str] = None) -> ToolResult:
     """The answer, plus who else the name could have meant, so the choice can be shown."""
     others, cut = fit([r for r in rows if r is not chosen], 3)
-    return ToolResult(status="ok", data={key: chosen, "alternatives": others}, meta=meta,
-                      truncated=cut)
+    data = {key: chosen, "alternatives": others}
+    if note and others:
+        data["note"] = note
+    return ToolResult(status="ok", data=data, meta=meta, truncated=cut)
+
+
+CHOSEN = ("Several players fit this name and the most-played was chosen. Answer for him, then end "
+          "by asking 'Did you mean <the next one in alternatives>?'")
 
 
 def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
@@ -73,10 +82,10 @@ def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     rows = [p for _, p in ranked]
     pool = sorted((p for t, p in ranked if t == best), key=lambda p: -p["matches"])
     clear = len(pool) == 1 or (pool[0]["matches"] >= CLEAR_MATCHES
-                               and pool[0]["matches"] >= CLEAR_RATIO * pool[1]["matches"])
+                               and pool[0]["matches"] >= CLOSE_RATIO * pool[1]["matches"])
     # A match in the middle of a word ("oot" → Root) is a guess, so it is always confirmed.
     if clear and best < 2:
-        return _found("player", rows, pool[0], meta)
+        return _found("player", rows, pool[0], meta, CHOSEN)
     return _candidates(pool, meta)
 
 
@@ -128,7 +137,8 @@ def resolve_team(client: ApiClient, args: ResolveTeamArgs) -> ToolResult:
 RESOLVE_PLAYER = Tool(
     "resolve_player",
     "Find a cricketer's player_id from a name. Call this before any tool that needs a player_id. "
-    "If the status is 'ambiguous', ask the visitor which candidate they mean.",
+    "If the status is 'ok', use that player: it is the most-played, and the other names that fit "
+    "are in 'alternatives'. If the status is 'ambiguous', ask the visitor which candidate they mean.",
     ResolvePlayerArgs, resolve_player)
 
 RESOLVE_TEAM = Tool(
