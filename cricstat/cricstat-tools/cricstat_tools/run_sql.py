@@ -91,7 +91,9 @@ DESCRIPTION = (
     "players who meet two conditions at once. Career and all-time totals only: there are no dates "
     "to filter by, no single matches and no innings. Views:\n"
     + "\n".join("%s(%s)" % v for v in VIEWS.items()) +
-    "\nscope is TEST, ODI, T20I, a league slug such as ipl, LEAGUES or ALL; always filter by one "
+    "\nscope is TEST, ODI, T20I, one league slug (ipl, bbl, psl, cpl, sa20, mlc, t20-blast, "
+    "the-hundred-men, wpl, wbbl, the-hundred-women), LEAGUES (all leagues pooled) or ALL; "
+    "always filter by one "
     "scope, and by gender ('male' or 'female') where it matters. format_key is TEST, ODI or T20I. "
     "phase is powerplay, middle or death; v_player_phase is too slow unless filtered by plain "
     "values: format_key and phase, or a player_key number looked up first. v_head_to_head has no "

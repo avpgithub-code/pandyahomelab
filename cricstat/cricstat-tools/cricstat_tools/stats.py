@@ -11,10 +11,14 @@ from cricstat_tools.client import ApiClient
 from cricstat_tools.registry import TEAM, Args, TeamSlug, Tool
 from cricstat_tools.result import ToolError, ToolResult, fit
 
+LEAGUE_SLUGS = ("ipl (Indian Premier League), bbl (Big Bash League), psl, cpl, sa20, mlc, "
+                "t20-blast, the-hundred-men, wpl (Women's Premier League), "
+                "wbbl (Women's Big Bash League), the-hundred-women")
 Scope = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]+$", max_length=60)]
 Date = Annotated[str, Field(pattern=r"^\d{4}(-\d{2}){0,2}$")]
-SCOPE = ("TEST, ODI or T20I for internationals; a league slug such as 'ipl'; LEAGUES for all "
-         "featured leagues; ALL for official internationals and featured leagues together.")
+SCOPE = ("TEST, ODI or T20I for internationals; one league slug: " + LEAGUE_SLUGS +
+         "; LEAGUES for all featured leagues pooled (never use it for one named league); "
+         "ALL for official internationals and featured leagues together.")
 DATE = "A date (2020-01-31), a year (2020) or a season (2023-24)."
 
 RATIOS = ("average", "strike_rate", "economy", "bowling_average", "bat_strike_rate",
