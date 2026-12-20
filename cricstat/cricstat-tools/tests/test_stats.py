@@ -170,3 +170,10 @@ def test_match_summary(capi):
 def test_refusals_say_why(api, tool, args, status, says):
     r = TOOLS.call(api, tool, args)
     assert r.status == status and says in r.data["reason"]
+
+
+def test_results_with_dates_points_to_record(api):
+    r = ok(api, "team_record", team="india-men", view="results", date_from="2024-01-10")
+    assert "view=record" in r.data["note"]
+    r = ok(api, "team_record", team="india-men", view="results", scope="ODI", limit=1)
+    assert "note" not in r.data

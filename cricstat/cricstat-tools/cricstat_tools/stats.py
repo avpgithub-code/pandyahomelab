@@ -255,9 +255,13 @@ def team_record(client: ApiClient, args: TeamRecordArgs) -> ToolResult:
     if not rows:
         return ToolResult(status="not_found", meta=meta, data={
             "reason": "No matches for %r with these filters." % args.team})
-    return ToolResult(status="ok", meta=meta, truncated=short, data={
-        "team": args.team, "view": args.view, "scope": args.scope or "every format",
-        args.view: kept})
+    data = {"team": args.team, "view": args.view, "scope": args.scope or "every format",
+            args.view: kept}
+    if args.view == "results" and (args.date_from or args.date_to):
+        data["note"] = ("These are only the latest matches in that period, not all of them. For "
+                        "how many were won or lost over the period, call view=record with a "
+                        "scope and the same date_from/date_to.")
+    return ToolResult(status="ok", meta=meta, truncated=short, data=data)
 
 
 def _result_row(r: dict) -> dict:
