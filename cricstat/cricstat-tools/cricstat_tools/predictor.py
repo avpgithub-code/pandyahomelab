@@ -183,7 +183,9 @@ def predictor_info(client: ApiClient, args: PredictorInfoArgs) -> ToolResult:
 # ── fixtures ──
 class FixturesArgs(Args):
     team: Optional[TeamSlug] = Field(None, description=TEAM + " Leave out for all teams.")
-    limit: int = Field(5, ge=1, le=10, description="How many upcoming matches.")
+    limit: int = Field(5, ge=1, le=10, description="How many upcoming matches, soonest first. "
+                       "A team has several group matches, so to find one against a named "
+                       "opponent use 5 or more and look for the opponent in the list.")
 
 
 def _plays(f: dict, team: str) -> bool:
@@ -248,6 +250,7 @@ PREDICTOR_INFO = Tool(
 FIXTURES = Tool(
     "fixtures",
     "Upcoming 2027 men's ODI World Cup matches, with each side's chance of winning once the teams "
-    "are known. It knows no other matches: never use it to say when a team plays next outside the "
-    "World Cup.",
+    "are known. For when two teams meet, ask for one team with limit 5 or more and look for the "
+    "other in the list. It knows no other matches: never use it to say when a team plays next "
+    "outside the World Cup.",
     FixturesArgs, fixtures)
