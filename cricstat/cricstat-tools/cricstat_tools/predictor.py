@@ -183,9 +183,9 @@ def predictor_info(client: ApiClient, args: PredictorInfoArgs) -> ToolResult:
 # ── fixtures ──
 class FixturesArgs(Args):
     team: Optional[TeamSlug] = Field(None, description=TEAM + " Leave out for all teams.")
-    limit: int = Field(5, ge=1, le=10, description="How many upcoming matches, soonest first. "
-                       "A team has several group matches, so to find one against a named "
-                       "opponent use 5 or more and look for the opponent in the list.")
+    opponent: Optional[TeamSlug] = Field(
+        None, description="With team: only their match against this team. " + TEAM)
+    limit: int = Field(5, ge=1, le=10, description="How many upcoming matches, soonest first.")
 
 
 def _plays(f: dict, team: str) -> bool:
@@ -197,9 +197,13 @@ def _plays(f: dict, team: str) -> bool:
 
 def fixtures(client: ApiClient, args: FixturesArgs) -> ToolResult:
     men_only(args.team)
+    men_only(args.opponent)
+    if args.opponent and not args.team:
+        raise ToolError("unsupported", "opponent needs a team too: give both teams' slugs.")
     d, meta = client.get(FORECAST + "/fixtures")
     upcoming = sorted((f for f in d["fixtures"] if not f.get("played")
-                       and (not args.team or _plays(f, args.team))),
+                       and (not args.team or _plays(f, args.team))
+                       and (not args.opponent or _plays(f, args.opponent))),
                       key=lambda f: (f["date"], f.get("time") or "", int(f["match_no"])))
     rows = []
     for f in upcoming:
@@ -214,7 +218,10 @@ def fixtures(client: ApiClient, args: FixturesArgs) -> ToolResult:
     kept, cut = fit(rows, args.limit, 4500)
     notes = ["2027 World Cup matches only. Dates and times are as listed in the published "
              "schedule."]
-    if args.team:
+    if args.team and args.opponent and not rows:
+        notes.append("%r and %r have no decided World Cup match against each other yet; later "
+                     "rounds depend on results." % (args.team, args.opponent))
+    elif args.team:
         notes.append("Only matches whose teams are already decided are listed; later rounds "
                      "depend on results." if rows else
                      "%r has no decided World Cup match ahead. It may still have to qualify, be "
@@ -250,7 +257,6 @@ PREDICTOR_INFO = Tool(
 FIXTURES = Tool(
     "fixtures",
     "Upcoming 2027 men's ODI World Cup matches, with each side's chance of winning once the teams "
-    "are known. For when two teams meet, ask for one team with limit 5 or more and look for the "
-    "other in the list. It knows no other matches: never use it to say when a team plays next "
-    "outside the World Cup.",
+    "are known. For when two teams meet, give team and opponent. It knows no other matches: "
+    "never use it to say when a team plays next outside the World Cup.",
     FixturesArgs, fixtures)

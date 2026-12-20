@@ -62,6 +62,14 @@ def test_nothing_recorded_says_what_there_is(api):
     assert r.status == "not_found" and "england-men" in r.data["reason"]
 
 
+def test_opponent_by_plain_name_or_wrong_side(api):
+    d = ok(api, "player_stats", player_id=KOHLI, view="opponents", opponent="australia").data
+    assert [r["slug"] for r in d["batting"]] == ["australia-men"]
+    r = TOOLS.call(api, "player_stats", {"player_id": KOHLI, "view": "opponents",
+                                         "opponent": "australia-women"})
+    assert r.status == "not_found" and "Use opponent='australia-men'" in r.data["reason"]
+
+
 # ── leaderboard ──
 def test_leaderboard(api, client):
     d = ok(api, "leaderboard", kind="bowling", metric="economy", scope="T20I", gender="male",

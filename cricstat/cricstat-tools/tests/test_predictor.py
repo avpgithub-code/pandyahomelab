@@ -120,6 +120,12 @@ def test_fixtures(fapi):
     assert len(r.data["fixtures"]) == 1 and r.truncated
     r = ok(fapi, "fixtures", team="india-men")
     assert [f["match_no"] for f in r.data["fixtures"]] == ["4"]
+    r = ok(fapi, "fixtures", team="india-men", opponent="australia-men")
+    assert [f["match_no"] for f in r.data["fixtures"]] == ["4"]
+    r = ok(fapi, "fixtures", team="india-men", opponent="afghanistan-men")
+    assert r.data["fixtures"] == [] and "against each other" in r.data["notes"][-1]
+    r = TOOLS.call(fapi, "fixtures", {"opponent": "india-men"})
+    assert r.status == "unsupported"
     r = ok(fapi, "fixtures", team="kenya-men")
     assert r.data["fixtures"] == [] and "no decided World Cup match" in r.data["notes"][-1]
 

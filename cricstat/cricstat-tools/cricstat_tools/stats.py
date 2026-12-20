@@ -53,7 +53,24 @@ class PlayerStatsArgs(Args):
                               "seasons: split that way.")
     scope: Scope = Field("ALL", description=SCOPE)
     opponent: Optional[TeamSlug] = Field(
-        None, description="Only with view=opponents: just this team. " + TEAM)
+        None, description="Only with view=opponents: just this team. " + TEAM + " A plain name "
+                          "such as 'australia' also works and picks the side the player faced.")
+
+
+def _same_team(slug: str, wanted: str) -> bool:
+    """A slug such as australia-women, or a plain name such as australia (either side)."""
+    if slug == wanted:
+        return True
+    return not wanted.endswith(("-men", "-women")) and slug in (wanted + "-men", wanted + "-women")
+
+
+def _other_side(slug: str) -> Optional[str]:
+    """australia-men -> australia-women and back; None for a plain name or a club."""
+    if slug.endswith("-women"):
+        return slug[:-len("-women")] + "-men"
+    if slug.endswith("-men"):
+        return slug[:-len("-men")] + "-women"
+    return None
 
 
 def player_stats(client: ApiClient, args: PlayerStatsArgs) -> ToolResult:
@@ -82,7 +99,7 @@ def player_stats(client: ApiClient, args: PlayerStatsArgs) -> ToolResult:
         for kind in ("batting", "bowling"):
             rows = d[kind]
             if args.opponent:
-                rows = [r for r in rows if r["slug"] == args.opponent]
+                rows = [r for r in rows if _same_team(r["slug"], args.opponent)]
             if args.view == "seasons":
                 rows = sorted(rows, key=lambda r: r["label"], reverse=True)
             rows = [tidy(dict({SPLIT_BY[args.view]: r["label"]}, **{
@@ -91,6 +108,15 @@ def player_stats(client: ApiClient, args: PlayerStatsArgs) -> ToolResult:
             data[kind], left_out = fit(rows, 40, SPLIT_BYTES)
             found, short = found or bool(rows), short or left_out
     if not found:
+        if args.opponent and args.view == "opponents":
+            other = _other_side(args.opponent)
+            seen = [r for kind in ("batting", "bowling") for r in d[kind]
+                    if other and r["slug"] == other]
+            if seen:
+                return ToolResult(status="not_found", meta=meta, data={
+                    "reason": "This player has no matches against %r but has played %r: that "
+                              "is the side of the game this player is in. Use opponent=%r." % (
+                                  args.opponent, other, other)})
         # ALL leaves out domestic matches outside the featured leagues, so say what there is.
         scopes = client.get("/v1/players/" + args.player_id).data["scopes"]
         return ToolResult(status="not_found", meta=meta, data={
@@ -178,9 +204,11 @@ def method(m: Optional[str]) -> str:
 class TeamRecordArgs(Args):
     team: TeamSlug = Field(description=TEAM)
     view: Literal["record", "head_to_head", "results"] = Field(
-        "record", description="record: won and lost, by format or in one scope. head_to_head: the "
-                              "same against each opponent. results: recent matches, newest first, "
-                              "with match ids.")
+        "record", description="record: won and lost, by format or in one scope; for a total over "
+                              "a period (since 2023, in 2024) use this with a scope and date_from. "
+                              "head_to_head: the same against each opponent. results: only the "
+                              "latest few matches (at most 10), newest first, with match ids; "
+                              "never add them up to count a period.")
     scope: Optional[Scope] = Field(None, description=SCOPE + " Leave out for every format.")
     opponent: Optional[TeamSlug] = Field(None, description="Only with view=head_to_head. " + TEAM)
     date_from: Optional[Date] = Field(
