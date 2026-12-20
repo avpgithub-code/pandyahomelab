@@ -4,7 +4,7 @@ import math
 from decimal import ROUND_DOWN, Decimal
 from typing import Any, Dict, List, Optional
 
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 from typing_extensions import Annotated, Literal
 
 from cricstat_tools.client import ApiClient
@@ -40,6 +40,12 @@ def tidy(row: Dict[str, Any], keys: Optional[tuple] = None) -> Dict[str, Any]:
 
 
 # ── player_stats ──
+def _slugify(v: Any) -> Any:
+    """'Australia' or 'Australia Women' -> australia, australia-women."""
+    return "-".join(v.strip().lower().split()) if isinstance(v, str) else v
+
+
+
 SPLIT_BY = {"opponents": "opponent", "venues": "venue", "seasons": "season"}
 SPLIT_BYTES = 2700               # for batting and for bowling, so one can't crowd out the other
 
@@ -52,7 +58,8 @@ class PlayerStatsArgs(Args):
                               "and death overs; needs one limited-overs scope. opponents, venues, "
                               "seasons: split that way.")
     scope: Scope = Field("ALL", description=SCOPE)
-    opponent: Optional[TeamSlug] = Field(
+    opponent: Optional[Annotated[str, BeforeValidator(_slugify), Field(
+        pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=80)]] = Field(
         None, description="Only with view=opponents: just this team. " + TEAM + " A plain name "
                           "such as 'australia' also works and picks the side the player faced.")
 

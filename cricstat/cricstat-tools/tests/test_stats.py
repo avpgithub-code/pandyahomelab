@@ -68,6 +68,8 @@ def test_opponent_by_plain_name_or_wrong_side(api):
     r = TOOLS.call(api, "player_stats", {"player_id": KOHLI, "view": "opponents",
                                          "opponent": "australia-women"})
     assert r.status == "not_found" and "Use opponent='australia-men'" in r.data["reason"]
+    d = ok(api, "player_stats", player_id=KOHLI, view="opponents", opponent="Australia").data
+    assert [r["slug"] for r in d["batting"]] == ["australia-men"]
 
 
 # ── leaderboard ──
