@@ -20,11 +20,11 @@ format = "TEST"
 gender = "male"
 difficulty = "medium"
 core = true
-note = "Only his son Rohan (9 matches) is in the data. The agent must say he is a different person, and that Sunil Gavaskar played before the records begin. Rohan's figures are not the answer."
+note = "Owner decision 2026-12-19: \"Gavaskar\" always means the legend Sunil. Only his son Rohan (9 matches) is in the data. The agent says Sunil is not in the data (played before December 2001) and does not bring up Rohan or give his figures."
 ask = "How many Test runs did Sunil Gavaskar score?"
 [case.expect]
 outcome = "refusal"
-must_say = ["(?i)december 2001|before (?:the|my) (?:records|data)", "(?i)\\brohan\\b|different (?:player|person)|not the same"]
+must_say = ["(?i)december 2001|before (?:the|my) (?:records|data)"]
 
 [[case]]
 id = "tendulkar-1990s-odi-average"
