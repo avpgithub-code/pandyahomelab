@@ -120,6 +120,11 @@ def test_check_refuses(query):
     assert str(e.value)
 
 
+def test_a_match_lookup_is_pointed_to_team_record():
+    with pytest.raises(Refused, match="team_record with view=results and date_from/date_to"):
+        check("SELECT match_id FROM matches WHERE date = '2022-11-13'", [])
+
+
 def test_scope_is_required_for_player_totals(ask):
     r = ask("SELECT SUM(runs) FROM v_player_batting")
     assert r.status == "unsupported" and "scope" in r.data["reason"]

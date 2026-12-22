@@ -214,12 +214,16 @@ class TeamRecordArgs(Args):
         "record", description="record: won and lost, by format or in one scope; for a total over "
                               "a period (since 2023, in 2024) use this with a scope and date_from. "
                               "head_to_head: the same against each opponent. results: only the "
-                              "latest few matches (at most 10), newest first, with match ids; "
-                              "never add them up to count a period.")
+                              "matches newest first with match ids (at most 10); to find one "
+                              "particular match give date_from and date_to for its day, "
+                              "otherwise you get only the latest few; never add them up to "
+                              "count a period.")
     scope: Optional[Scope] = Field(None, description=SCOPE + " Leave out for every format.")
     opponent: Optional[TeamSlug] = Field(None, description="Only with view=head_to_head. " + TEAM)
     date_from: Optional[Date] = Field(
-        None, description="Not with view=head_to_head; view=record also needs a scope. " + DATE)
+        None, description="Not with view=head_to_head; view=record also needs a scope. "
+                    "With view=results, set both dates to the match day to find that match. "
+                    + DATE)
     date_to: Optional[Date] = Field(None, description="As date_from.")
     limit: Optional[int] = Field(None, ge=1, le=10,
                                  description="Only with view=results: how many; 5 if left out.")
@@ -286,7 +290,8 @@ def _result_row(r: dict) -> dict:
 # ── match_summary ──
 class MatchSummaryArgs(Args):
     match_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_]+$", max_length=20)] = Field(
-        description="From team_record with view=results.")
+        description="From team_record with view=results and date_from/date_to set to the "
+                    "match day. Never make one up.")
 
 
 def match_summary(client: ApiClient, args: MatchSummaryArgs) -> ToolResult:
@@ -351,7 +356,9 @@ LEADERBOARD = Tool(
 TEAM_RECORD = Tool(
     "team_record",
     "A team's wins and losses, its record against each opponent, or its recent results. Tied "
-    "includes matches later settled by a super over. Use results with dates to find a match_id.",
+    "includes matches later settled by a super over. To find a past match (a final, a particular "
+    "day), call view=results with date_from and date_to set to that day, then pass the match_id "
+    "it returns to match_summary.",
     TeamRecordArgs, team_record)
 
 MATCH_SUMMARY = Tool(

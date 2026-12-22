@@ -220,7 +220,9 @@ def check(query: str, real_names: Iterable[str]) -> None:
             name = node.name.lower()
             if node.args.get("db") or node.args.get("catalog") or (
                     name not in VIEWS and name not in ctes):
-                raise Refused("Only these views can be read: %s." % ", ".join(VIEWS))
+                raise Refused("Only these views can be read: %s. To look up a match by date, use "
+                              "team_record with view=results and date_from/date_to."
+                              % ", ".join(VIEWS))
             if name in VIEWS:
                 views.append(name)
     if not views:
