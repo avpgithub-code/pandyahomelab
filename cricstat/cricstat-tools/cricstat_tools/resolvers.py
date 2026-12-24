@@ -5,7 +5,7 @@ from pydantic import Field
 from typing_extensions import Annotated, Literal
 
 from cricstat_tools.client import ApiClient
-from cricstat_tools.legends import DATA_STARTS, gone, legend_for
+from cricstat_tools.legends import DATA_STARTS, gone, is_short_name, legend_for
 from cricstat_tools.registry import Args, Tool
 from cricstat_tools.result import ToolError, ToolResult, fit
 
@@ -113,7 +113,12 @@ def _add_note(r: ToolResult, note: str) -> ToolResult:
 def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     r = _resolve_player(client, args)
     legend = legend_for(args.name)
-    if r.status == "not_found" and legend:
+    if legend and is_short_name(args.name):
+        # A surname alone means the old player, so a namesake is never handed over in his place.
+        r.status, r.truncated = "not_found", False
+        r.data = {"reason": gone(*legend) + " If the visitor meant a current player with this "
+                                            "name, ask for the full name."}
+    elif r.status == "not_found" and legend:
         r.data = {"reason": gone(*legend)}
     elif legend:
         _add_note(r, "Not to be confused with: " + gone(*legend))

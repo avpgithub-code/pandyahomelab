@@ -140,9 +140,23 @@ def test_a_legend_from_before_the_data_is_not_found_and_says_so():
 
 
 def test_a_namesake_of_a_legend_is_flagged_not_taken_for_him():
-    r = call(search([("Rohan Gavaskar", "India", 9, WORD)]), "resolve_player", name="Gavaskar")
-    assert r.status == "ok" and r.data["player"]["name"] == "Rohan Gavaskar"
-    assert "Sunil Gavaskar" in r.data["note"] and "Only 9 matches" in r.data["note"]
+    api = search([("Rohan Gavaskar", "India", 9, WORD)])
+    r = call(api, "resolve_player", name="Gavaskar")
+    assert r.status == "not_found" and "Sunil Gavaskar" in r.data["reason"]
+    assert "Rohan" not in str(r.data)
+    r = call(api, "resolve_player", name="Rohan Gavaskar")
+    assert r.status == "ok" and "Only 9 matches" in r.data["note"]
+
+
+@pytest.mark.parametrize("name, full", [
+    ("Sir Don Bradman", "Don Bradman"), ("Donald Bradman", "Don Bradman"),
+    ("Sir Vivian Richards", "Viv Richards"), ("Sir Garfield Sobers", "Garry Sobers"),
+    ("Sunny Gavaskar", "Sunil Gavaskar"), ("S.M. Gavaskar", "Sunil Gavaskar"),
+    ("G.R. Viswanath", "Gundappa Viswanath"), ("Heyhoe Flint", "Rachael Heyhoe Flint"),
+    ("Kapil", "Kapil Dev"), ("Tiger Pataudi", "Mansoor Ali Khan Pataudi")])
+def test_other_forms_of_a_legends_name_are_recognized(name, full):
+    r = call(search([]), "resolve_player", name=name)
+    assert r.status == "not_found" and full in r.data["reason"]
 
 
 def test_a_common_surname_is_not_a_legend():
@@ -165,7 +179,7 @@ def test_did_you_mean_names_the_runner_up_unless_it_is_tiny():
 
 def test_every_listed_legend_is_found_by_full_name_and_by_surname_only_where_marked():
     from cricstat_tools.legends import LEGENDS, legend_for
-    assert len(LEGENDS) == 29
+    assert len(LEGENDS) == 46
     for full, country, by_surname in LEGENDS:
         assert legend_for(full) == (full, country)
         found = legend_for(full.split()[-1])
@@ -174,7 +188,7 @@ def test_every_listed_legend_is_found_by_full_name_and_by_surname_only_where_mar
 
 def test_a_modern_player_who_shares_a_first_name_is_not_a_legend():
     from cricstat_tools.legends import legend_for
-    for name in ("Imran", "Viv", "Kapil", "Greg", "Virat Kohli", "Ben Stokes"):
+    for name in ("Imran", "Viv", "Jadeja", "Greg", "Virat Kohli", "Ben Stokes"):
         assert legend_for(name) is None
 
 
