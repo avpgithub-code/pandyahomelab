@@ -51,6 +51,7 @@ Afghanistan's men, so some records differ from the official ones.
 | `expect.options` | For `clarify`: the candidates. At least two must be offered |
 | `tool` on a fact, option or refusal | The call to the real tools that should agree, and where the value is in its result |
 | `expect.forbid` | What the text must not say: `certainty`, `percent`, or a regular expression |
+| `expect.must_say` | Regular expressions the text must each match (used for the betting refusals) |
 
 **Expected answers are not typed in** (`value` is only for facts the data doesn't hold). Each fact has SQL that reads the snapshot: each row is one expected value, and
 further columns are other spellings of it. Write it against the innings and match tables where you can, not the career
@@ -70,6 +71,7 @@ text a visitor reads.
   Whole numbers are exact. Fractions may be rounded, or cut as the site does, to one decimal or more (`decimals`).
   "Virat Kohli" matches "V Kohli"; "Kohli" alone doesn't.
 - **The text says the same**, and nothing it must not.
+  "5 384" with a no-break or thin space is 5,384; "Which Curran: Sam or Tom?" offers both.
 - **Not scored:** answers cut off, timeouts and faults outside the model. They are counted and shown, never averaged in.
   An answer that isn't in the form asked for is the model's own fault, so it is wrong.
 - A conversation is correct only if every turn is.
@@ -95,6 +97,7 @@ Settings choose the model; no code changes (ADR-023).
   in its own process with limits. Never give visitors this one.
 
 Each turn ends with a `submit_answer` call. A model that forgets gets one reminder, which is counted.
+So does one whose output LM Studio can't read, which gpt-oss-20b often does ("does not match the expected … format").
 
 **The spending cap.** A paid model needs `--paid` and `--cap <dollars>`. The cap is on the total of every run in the
 results folder (`spend.jsonl`), so always use the same folder. Before each request the most it could cost is counted,

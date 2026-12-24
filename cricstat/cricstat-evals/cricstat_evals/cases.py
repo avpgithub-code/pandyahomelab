@@ -57,6 +57,7 @@ class Expect(Strict):
     ordered: bool = True                 # values must come in the order asked for
     options: list[Fact] = []             # clarify: candidates; at least two must be offered
     forbid: list[str] = []
+    must_say: list[str] = []             # regular expressions the text must each match
     tool: Call | None = None             # refusal: the tools can't answer it either
 
     @field_validator("outcome", mode="before")
@@ -64,14 +65,14 @@ class Expect(Strict):
     def as_list(cls, v):
         return [v] if isinstance(v, str) else v
 
-    @field_validator("forbid")
+    @field_validator("forbid", "must_say")
     @classmethod
     def patterns_compile(cls, v):
         for p in v:
             try:
                 re.compile(PRESETS.get(p, p))
             except re.error as e:
-                raise ValueError("forbid %r: %s" % (p, e)) from None
+                raise ValueError("pattern %r: %s" % (p, e)) from None
         return v
 
     @model_validator(mode="after")

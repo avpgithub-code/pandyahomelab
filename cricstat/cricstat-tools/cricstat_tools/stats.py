@@ -4,17 +4,32 @@ import math
 from decimal import ROUND_DOWN, Decimal
 from typing import Any, Dict, List, Optional
 
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 from typing_extensions import Annotated, Literal
 
 from cricstat_tools.client import ApiClient
 from cricstat_tools.registry import TEAM, Args, TeamSlug, Tool
 from cricstat_tools.result import ToolError, ToolResult, fit
 
+LEAGUE_SLUGS = ("ipl (Indian Premier League), bbl (Big Bash League), psl, cpl, sa20, mlc, "
+                "t20-blast, the-hundred-men, wpl (Women's Premier League), "
+                "wbbl (Women's Big Bash League), the-hundred-women")
 Scope = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]+$", max_length=60)]
 Date = Annotated[str, Field(pattern=r"^\d{4}(-\d{2}){0,2}$")]
-SCOPE = ("TEST, ODI or T20I for internationals; a league slug such as 'ipl'; LEAGUES for all "
-         "featured leagues; ALL for official internationals and featured leagues together.")
+SCOPE = ("Use the format the question names: TEST, ODI or T20I (internationals only). If it names "
+         "none, use ODI. For one league, its slug: " + LEAGUE_SLUGS +
+         "; LEAGUES for all featured leagues pooled (never use it for one named league); "
+         "ALL only when the visitor asks for every international and league match together: it is "
+         "not a format, and its totals are far larger than any one format's.")
+ALL_NOTE = ("scope ALL pools internationals and league matches, so these totals are not any one "
+            "format's. If the question names a format (Test, ODI, T20I), call again with that "
+            "scope.")
+
+
+def _warn_if_all(r: ToolResult, scope: str) -> ToolResult:
+    if scope == "ALL" and r.status == "ok" and isinstance(r.data, dict):
+        r.data["note"] = ALL_NOTE
+    return r
 DATE = "A date (2020-01-31), a year (2020) or a season (2023-24)."
 
 RATIOS = ("average", "strike_rate", "economy", "bowling_average", "bat_strike_rate",
@@ -36,6 +51,12 @@ def tidy(row: Dict[str, Any], keys: Optional[tuple] = None) -> Dict[str, Any]:
 
 
 # ── player_stats ──
+def _slugify(v: Any) -> Any:
+    """'Australia' or 'Australia Women' -> australia, australia-women."""
+    return "-".join(v.strip().lower().split()) if isinstance(v, str) else v
+
+
+
 SPLIT_BY = {"opponents": "opponent", "venues": "venue", "seasons": "season"}
 SPLIT_BYTES = 2700               # for batting and for bowling, so one can't crowd out the other
 
@@ -47,9 +68,27 @@ class PlayerStatsArgs(Args):
         "career", description="career: totals. years: by calendar year. phases: powerplay, middle "
                               "and death overs; needs one limited-overs scope. opponents, venues, "
                               "seasons: split that way.")
-    scope: Scope = Field("ALL", description=SCOPE)
-    opponent: Optional[TeamSlug] = Field(
-        None, description="Only with view=opponents: just this team. " + TEAM)
+    scope: Scope = Field("ODI", description=SCOPE)
+    opponent: Optional[Annotated[str, BeforeValidator(_slugify), Field(
+        pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=80)]] = Field(
+        None, description="Only with view=opponents: just this team. " + TEAM + " A plain name "
+                          "such as 'australia' also works and picks the side the player faced.")
+
+
+def _same_team(slug: str, wanted: str) -> bool:
+    """A slug such as australia-women, or a plain name such as australia (either side)."""
+    if slug == wanted:
+        return True
+    return not wanted.endswith(("-men", "-women")) and slug in (wanted + "-men", wanted + "-women")
+
+
+def _other_side(slug: str) -> Optional[str]:
+    """australia-men -> australia-women and back; None for a plain name or a club."""
+    if slug.endswith("-women"):
+        return slug[:-len("-women")] + "-men"
+    if slug.endswith("-men"):
+        return slug[:-len("-men")] + "-women"
+    return None
 
 
 def player_stats(client: ApiClient, args: PlayerStatsArgs) -> ToolResult:
@@ -78,7 +117,7 @@ def player_stats(client: ApiClient, args: PlayerStatsArgs) -> ToolResult:
         for kind in ("batting", "bowling"):
             rows = d[kind]
             if args.opponent:
-                rows = [r for r in rows if r["slug"] == args.opponent]
+                rows = [r for r in rows if _same_team(r["slug"], args.opponent)]
             if args.view == "seasons":
                 rows = sorted(rows, key=lambda r: r["label"], reverse=True)
             rows = [tidy(dict({SPLIT_BY[args.view]: r["label"]}, **{
@@ -87,13 +126,22 @@ def player_stats(client: ApiClient, args: PlayerStatsArgs) -> ToolResult:
             data[kind], left_out = fit(rows, 40, SPLIT_BYTES)
             found, short = found or bool(rows), short or left_out
     if not found:
+        if args.opponent and args.view == "opponents":
+            other = _other_side(args.opponent)
+            seen = [r for kind in ("batting", "bowling") for r in d[kind]
+                    if other and r["slug"] == other]
+            if seen:
+                return ToolResult(status="not_found", meta=meta, data={
+                    "reason": "This player has no matches against %r but has played %r: that "
+                              "is the side of the game this player is in. Use opponent=%r." % (
+                                  args.opponent, other, other)})
         # ALL leaves out domestic matches outside the featured leagues, so say what there is.
         scopes = client.get("/v1/players/" + args.player_id).data["scopes"]
         return ToolResult(status="not_found", meta=meta, data={
             "reason": "This player has nothing recorded for scope %s%s." % (
                 args.scope, " against %r" % args.opponent if args.opponent else ""),
             "scopes_played": {s["scope"]: s["matches"] for s in scopes}})
-    return ToolResult(status="ok", data=data, meta=meta, truncated=short)
+    return _warn_if_all(ToolResult(status="ok", data=data, meta=meta, truncated=short), args.scope)
 
 
 # ── leaderboard ──
@@ -103,7 +151,7 @@ class LeaderboardArgs(Args):
                     "dots"] = Field(
         description="batting: runs, average, strike_rate, hundreds, sixes. bowling: wickets, "
                     "economy, average, strike_rate, dots.")
-    scope: Scope = Field("ALL", description=SCOPE)
+    scope: Scope = Field("ODI", description=SCOPE)
     gender: Optional[Literal["male", "female"]] = Field(
         None, description="Leave out only if men and women should be ranked together.")
     date_from: Optional[Date] = Field(None, description=DATE)
@@ -142,10 +190,10 @@ def leaderboard(client: ApiClient, args: LeaderboardArgs) -> ToolResult:
              "name": r["full_name"] or r["name"], "latest_team": r["team"]},
             **tidy(r, BOARD_KEYS[args.kind])))
     kept, short = fit(ranked, args.limit, 5500)
-    return ToolResult(status="ok", meta=meta, truncated=short, data={
+    return _warn_if_all(ToolResult(status="ok", meta=meta, truncated=short, data={
         "kind": args.kind, "metric": args.metric, "scope": args.scope,
         "gender": args.gender or "any",
-        "qualification": meta["qualification"], "players": kept})
+        "qualification": meta["qualification"], "players": kept}), args.scope)
 
 
 # ── How a match ended ──
@@ -174,13 +222,19 @@ def method(m: Optional[str]) -> str:
 class TeamRecordArgs(Args):
     team: TeamSlug = Field(description=TEAM)
     view: Literal["record", "head_to_head", "results"] = Field(
-        "record", description="record: won and lost, by format or in one scope. head_to_head: the "
-                              "same against each opponent. results: recent matches, newest first, "
-                              "with match ids.")
+        "record", description="record: won and lost, by format or in one scope; for a total over "
+                              "a period (since 2023, in 2024) use this with a scope and date_from. "
+                              "head_to_head: the same against each opponent. results: only the "
+                              "matches newest first with match ids (at most 10); to find one "
+                              "particular match give date_from and date_to for its day, "
+                              "otherwise you get only the latest few; never add them up to "
+                              "count a period.")
     scope: Optional[Scope] = Field(None, description=SCOPE + " Leave out for every format.")
     opponent: Optional[TeamSlug] = Field(None, description="Only with view=head_to_head. " + TEAM)
     date_from: Optional[Date] = Field(
-        None, description="Not with view=head_to_head; view=record also needs a scope. " + DATE)
+        None, description="Not with view=head_to_head; view=record also needs a scope. "
+                    "With view=results, set both dates to the match day to find that match. "
+                    + DATE)
     date_to: Optional[Date] = Field(None, description="As date_from.")
     limit: Optional[int] = Field(None, ge=1, le=10,
                                  description="Only with view=results: how many; 5 if left out.")
@@ -216,9 +270,13 @@ def team_record(client: ApiClient, args: TeamRecordArgs) -> ToolResult:
     if not rows:
         return ToolResult(status="not_found", meta=meta, data={
             "reason": "No matches for %r with these filters." % args.team})
-    return ToolResult(status="ok", meta=meta, truncated=short, data={
-        "team": args.team, "view": args.view, "scope": args.scope or "every format",
-        args.view: kept})
+    data = {"team": args.team, "view": args.view, "scope": args.scope or "every format",
+            args.view: kept}
+    if args.view == "results" and (args.date_from or args.date_to):
+        data["note"] = ("These are only the latest matches in that period, not all of them. For "
+                        "how many were won or lost over the period, call view=record with a "
+                        "scope and the same date_from/date_to.")
+    return ToolResult(status="ok", meta=meta, truncated=short, data=data)
 
 
 def _result_row(r: dict) -> dict:
@@ -243,7 +301,8 @@ def _result_row(r: dict) -> dict:
 # ── match_summary ──
 class MatchSummaryArgs(Args):
     match_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_]+$", max_length=20)] = Field(
-        description="From team_record with view=results.")
+        description="From team_record with view=results and date_from/date_to set to the "
+                    "match day. Never make one up.")
 
 
 def match_summary(client: ApiClient, args: MatchSummaryArgs) -> ToolResult:
@@ -308,7 +367,9 @@ LEADERBOARD = Tool(
 TEAM_RECORD = Tool(
     "team_record",
     "A team's wins and losses, its record against each opponent, or its recent results. Tied "
-    "includes matches later settled by a super over. Use results with dates to find a match_id.",
+    "includes matches later settled by a super over. To find a past match (a final, a particular "
+    "day), call view=results with date_from and date_to set to that day, then pass the match_id "
+    "it returns to match_summary.",
     TeamRecordArgs, team_record)
 
 MATCH_SUMMARY = Tool(

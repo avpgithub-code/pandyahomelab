@@ -38,10 +38,11 @@ def test_gender_reaches_the_api(api):
     assert call(api, "resolve_player", name="IndW 2", gender="male").status == "not_found"
 
 
-def test_team_needs_gender_when_both_exist(api):
+def test_team_defaults_to_men_when_both_exist(api):
     r = call(api, "resolve_team", name="india")
-    assert r.status == "ambiguous"
-    assert {t["slug"] for t in r.data["candidates"]} == {"india-men", "india-women"}
+    assert r.status == "ok" and r.data["team"]["slug"] == "india-men"
+    assert r.data["alternatives"][0]["slug"] == "india-women"
+    assert "men's team was chosen" in r.data["note"]
     r = call(api, "resolve_team", name="india", gender="female")
     assert r.status == "ok" and r.data["team"]["slug"] == "india-women"
 
@@ -57,8 +58,8 @@ def search(players=(), teams=()):
             "players": [{"player_id": "%08x" % i, "name": n, "full_name": n, "match": m,
                          "gender": "male", "main_team": t, "matches": c, "years": "2008–2026"}
                         for i, (n, t, c, m) in enumerate(players)],
-            "teams": [{"slug": s, "name": n, "gender": "male", "team_type": "club", "matches": c}
-                      for s, n, c in teams]}})
+            "teams": [{"slug": s, "name": n, "gender": (g or ["male"])[0], "team_type": "club",
+                       "matches": c} for s, n, c, *g in teams]}})
     return ApiClient(http=httpx.Client(transport=httpx.MockTransport(reply),
                                        base_url="http://api"))
 
@@ -69,13 +70,16 @@ WORD = "word starts with"
 @pytest.mark.parametrize("name, players, chosen", [
     ("Kohli", [("Virat Kohli", "India", 842, WORD), ("A Kohli", "Germany", 41, WORD)],
      "Virat Kohli"),
-    ("Curran", [("Sam Curran", "England", 509, WORD), ("Tom Curran", "England", 426, WORD)], None),
+    ("Curran", [("Sam Curran", "England", 509, WORD), ("Tom Curran", "England", 426, WORD)],
+     "Sam Curran"),
+    # Within 10% of each other: ask.
+    ("Mo", [("A Mo", "India", 500, WORD), ("B Mo", "India", 470, WORD)], None),
     ("Babar", [("Babar Azam", "Pakistan", 526, "starts with"),
-               ("Babar Hayat", "Hong Kong", 177, "starts with")], None),
+               ("Babar Hayat", "Hong Kong", 177, "starts with")], "Babar Azam"),
     # An exact match beats a better-known partial one.
     ("Ben Stokes", [("Ben Stokes", "England", 10, "exact"),
                     ("Ben Stokes-Smith", "England", 900, "starts with")], "Ben Stokes"),
-    # 20 v 2 is five times as many, but neither is well known.
+    # Neither is well known.
     ("Rao", [("A Rao", "India", 20, WORD), ("B Rao", "India", 2, WORD)], None),
     ("oot", [("Joe Root", "England", 517, "contains")], None),
 ])
@@ -83,7 +87,8 @@ def test_clear_choice_or_ask(name, players, chosen):
     r = call(search(players), "resolve_player", name=name)
     if chosen:
         assert r.status == "ok" and r.data["player"]["name"] == chosen
-        assert len(r.data["alternatives"]) == 1
+        assert len(r.data["alternatives"]) == len(players) - 1
+        assert "Did you mean" in r.data["note"]
     else:
         assert r.status == "ambiguous" and len(r.data["candidates"]) == len(players)
 
@@ -103,6 +108,13 @@ def test_long_candidate_lists_are_cut():
     assert r.status == "ambiguous" and r.truncated and len(r.data["candidates"]) == 8
 
 
+def test_men_and_women_say_the_2027_world_cup_is_the_mens(api):
+    r = call(api, "resolve_team", name="India")
+    assert r.status == "ok" and r.data["team"]["gender"] == "male"
+    teams = [("mumbai-indians-men", "Mumbai Indians", 291), ("mumbai-men", "Mumbai", 65)]
+    assert "reason" not in call(search(teams=teams), "resolve_team", name="Mumbai").data
+
+
 def test_mumbai_asks():
     teams = [("mumbai-indians-men", "Mumbai Indians", 291), ("mumbai-men", "Mumbai", 65)]
     r = call(search(teams=teams), "resolve_team", name="Mumbai")
@@ -119,3 +131,70 @@ def test_bad_arguments_never_reach_the_api(args):
     api = ApiClient(http=httpx.Client(transport=httpx.MockTransport(fail), base_url="http://api"))
     r = TOOLS.call(api, "resolve_player", args)
     assert r.status == "unsupported" and r.data["reason"]
+
+
+def test_a_legend_from_before_the_data_is_not_found_and_says_so():
+    r = call(search([]), "resolve_player", name="Bradman")
+    assert r.status == "not_found" and "December 2001" in r.data["reason"]
+    assert "Don Bradman" in r.data["reason"]
+
+
+def test_a_namesake_of_a_legend_is_flagged_not_taken_for_him():
+    api = search([("Rohan Gavaskar", "India", 9, WORD)])
+    r = call(api, "resolve_player", name="Gavaskar")
+    assert r.status == "not_found" and "Sunil Gavaskar" in r.data["reason"]
+    assert "Rohan" not in str(r.data)
+    r = call(api, "resolve_player", name="Rohan Gavaskar")
+    assert r.status == "ok" and "Only 9 matches" in r.data["note"]
+
+
+@pytest.mark.parametrize("name, full", [
+    ("Sir Don Bradman", "Don Bradman"), ("Donald Bradman", "Don Bradman"),
+    ("Sir Vivian Richards", "Viv Richards"), ("Sir Garfield Sobers", "Garry Sobers"),
+    ("Sunny Gavaskar", "Sunil Gavaskar"), ("S.M. Gavaskar", "Sunil Gavaskar"),
+    ("G.R. Viswanath", "Gundappa Viswanath"), ("Heyhoe Flint", "Rachael Heyhoe Flint"),
+    ("Kapil", "Kapil Dev"), ("Tiger Pataudi", "Mansoor Ali Khan Pataudi")])
+def test_other_forms_of_a_legends_name_are_recognized(name, full):
+    r = call(search([]), "resolve_player", name=name)
+    assert r.status == "not_found" and full in r.data["reason"]
+
+
+def test_a_common_surname_is_not_a_legend():
+    from cricstat_tools.legends import legend_for
+    assert legend_for("Richards") is None and legend_for("Kapil Dev")
+    assert legend_for("Hobbs")[0] == "Jack Hobbs"
+
+
+def test_did_you_mean_names_the_runner_up_unless_it_is_tiny():
+    from cricstat_tools.resolvers import did_you_mean
+    sam = {"name": "Sam Curran", "team": "England", "matches": 509}
+    tom = {"name": "Tom Curran", "team": "England", "matches": 426}
+    tiny = {"name": "Rohit Sharma", "team": "Haryana", "matches": 25}
+    said = did_you_mean({"player": sam, "alternatives": [tom]})
+    assert said == "Did you mean Tom Curran (England)?"
+    assert did_you_mean({"player": sam, "alternatives": [tiny]}) is None
+    assert did_you_mean({"player": sam, "alternatives": []}) is None
+    assert did_you_mean({"candidates": []}) is None
+
+
+def test_every_listed_legend_is_found_by_full_name_and_by_surname_only_where_marked():
+    from cricstat_tools.legends import LEGENDS, legend_for
+    assert len(LEGENDS) == 46
+    for full, country, by_surname in LEGENDS:
+        assert legend_for(full) == (full, country)
+        found = legend_for(full.split()[-1])
+        assert (found == (full, country)) if by_surname else found is None
+
+
+def test_a_modern_player_who_shares_a_first_name_is_not_a_legend():
+    from cricstat_tools.legends import legend_for
+    for name in ("Imran", "Viv", "Jadeja", "Greg", "Virat Kohli", "Ben Stokes"):
+        assert legend_for(name) is None
+
+
+def test_a_club_with_both_sides_defaults_to_men_and_women_can_still_be_asked_for():
+    teams = [("trent-rockets-men", "Trent Rockets", 60),
+             ("trent-rockets-women", "Trent Rockets", 55, "female")]
+    r = call(search(teams=teams), "resolve_team", name="Trent Rockets")
+    assert r.status == "ok" and r.data["team"]["slug"] == "trent-rockets-men"
+    assert r.data["alternatives"][0]["slug"] == "trent-rockets-women" and r.data["note"]

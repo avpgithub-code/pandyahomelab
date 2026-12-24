@@ -62,6 +62,16 @@ def test_nothing_recorded_says_what_there_is(api):
     assert r.status == "not_found" and "england-men" in r.data["reason"]
 
 
+def test_opponent_by_plain_name_or_wrong_side(api):
+    d = ok(api, "player_stats", player_id=KOHLI, view="opponents", opponent="australia").data
+    assert [r["slug"] for r in d["batting"]] == ["australia-men"]
+    r = TOOLS.call(api, "player_stats", {"player_id": KOHLI, "view": "opponents",
+                                         "opponent": "australia-women"})
+    assert r.status == "not_found" and "Use opponent='australia-men'" in r.data["reason"]
+    d = ok(api, "player_stats", player_id=KOHLI, view="opponents", opponent="Australia").data
+    assert [r["slug"] for r in d["batting"]] == ["australia-men"]
+
+
 # ── leaderboard ──
 def test_leaderboard(api, client):
     d = ok(api, "leaderboard", kind="bowling", metric="economy", scope="T20I", gender="male",
@@ -138,7 +148,8 @@ def test_match_summary(capi):
 # ── What can't be answered ──
 @pytest.mark.parametrize("tool, args, status, says", [
     ("player_stats", {"player_id": KOHLI, "date_from": "2020"}, "unsupported", "date_from"),
-    ("player_stats", {"player_id": KOHLI, "view": "phases"}, "unsupported", "limited-overs"),
+    ("player_stats", {"player_id": KOHLI, "view": "phases", "scope": "ALL"}, "unsupported",
+     "limited-overs"),
     ("player_stats", {"player_id": KOHLI, "opponent": "india-men"}, "unsupported", "opponents"),
     ("player_stats", {"player_id": KOHLI, "scope": "odi"}, "unsupported", "ODI"),
     ("player_stats", {"player_id": "Kohli"}, "unsupported", "player_id"),
@@ -160,3 +171,26 @@ def test_match_summary(capi):
 def test_refusals_say_why(api, tool, args, status, says):
     r = TOOLS.call(api, tool, args)
     assert r.status == status and says in r.data["reason"]
+
+
+def test_results_with_dates_points_to_record(api):
+    r = ok(api, "team_record", team="india-men", view="results", date_from="2024-01-10")
+    assert "view=record" in r.data["note"]
+    r = ok(api, "team_record", team="india-men", view="results", scope="ODI", limit=1)
+    assert "note" not in r.data
+
+
+def test_scope_all_carries_a_note_and_a_format_does_not(api):
+    pooled = ok(api, "player_stats", player_id=KOHLI, scope="ALL").data
+    assert "pools internationals and league matches" in pooled["note"]
+    assert "note" not in ok(api, "player_stats", player_id=KOHLI, scope="ODI").data
+    board = ok(api, "leaderboard", kind="batting", metric="runs", scope="ALL").data
+    assert "call again with that scope" in board["note"]
+    assert "note" not in ok(api, "leaderboard", kind="batting", metric="runs", scope="ODI").data
+
+
+def test_no_scope_means_odi(api):
+    for tool, args in (("player_stats", {"player_id": KOHLI}),
+                       ("leaderboard", {"kind": "batting", "metric": "runs"})):
+        left_out = ok(api, tool, **args).data
+        assert left_out == ok(api, tool, scope="ODI", **args).data and "note" not in left_out

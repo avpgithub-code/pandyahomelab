@@ -1,11 +1,13 @@
 """One question: the model calls tools until it submits an answer. No agent framework; the LangGraph
 agent (PHL-4) is measured against this."""
 import json
+import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, NamedTuple
 
+from cricstat_tools.resolvers import did_you_mean
 from pydantic import BaseModel, Field, ValidationError
 
 from cricstat_evals.cases import Outcome
@@ -32,6 +34,37 @@ class Submission(BaseModel):
 
 SUBMIT_TOOL = {"name": SUBMIT, "description": "Give your reply to the visitor. Every turn ends "
                "with exactly one call to this.", "input_schema": Submission.model_json_schema()}
+
+
+def with_follow_up(turn: "Turn", given: Submission) -> Submission:
+    """Add the 'Did you mean ...?' line for a player the search chose from several, in code, so a
+    model can't forget it. Once per name asked about; never twice; only on an answer."""
+    if given.outcome != "answer" or "did you mean" in given.text.lower():
+        return given
+    lines = []
+    for step in turn.steps:
+        if step.get("kind") == "tool" and step.get("name") == "resolve_player":
+            try:
+                said = did_you_mean(json.loads(step["result"]).get("data"))
+            except (ValueError, AttributeError, KeyError):
+                said = None
+            if said and said not in lines:
+                lines.append(said)
+    if not lines:
+        return given
+    return given.model_copy(update={"text": "%s %s" % (given.text.rstrip(), " ".join(lines))})
+
+
+def as_written(text: str) -> Submission | None:
+    """A complete, valid answer the model wrote as plain JSON text instead of calling SUBMIT.
+    Only the whole message counts (a code fence around it is fine), never JSON inside a sentence."""
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
+    if not t.startswith("{"):
+        return None
+    try:
+        return Submission.model_validate_json(t)
+    except ValidationError:
+        return None
 
 
 class Toolset(NamedTuple):
@@ -84,6 +117,12 @@ class Conversation:
             except ModelError as e:
                 if e.fatal:
                     raise
+                if e.garbled:
+                    if turn.reminded:
+                        return Attempt(status="unreadable", detail=str(e))
+                    turn.reminded = True
+                    self.items.append(("user", REMINDER))
+                    continue
                 return Attempt(status="timeout" if e.timeout else
                                "truncated" if e.too_long else "error", detail=str(e))
             self.items.append(("assistant", reply.raw))
@@ -97,11 +136,16 @@ class Conversation:
                 try:
                     given = Submission.model_validate(final.args)
                     self._results(reply, "Not run.", {final.id: Result(final.id, "Received.")})
-                    return Attempt(status="ok", response=Response(**given.model_dump()))
+                    return Attempt(status="ok", response=Response(
+                        **with_follow_up(turn, given).model_dump()))
                 except ValidationError as e:
                     problem = "; ".join("%s: %s" % (".".join(map(str, x["loc"])) or "input",
                                                     x["msg"]) for x in e.errors())
             elif not reply.calls:
+                written = as_written(reply.text)
+                if written:
+                    return Attempt(status="ok", as_text=True, response=Response(
+                        **with_follow_up(turn, written).model_dump()))
                 problem = "no call to " + SUBMIT
             if problem:
                 if turn.reminded:

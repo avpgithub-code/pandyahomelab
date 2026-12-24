@@ -136,13 +136,16 @@ class Reply(NamedTuple):
 
 
 class ModelError(Exception):
-    """The request failed. `billed`: it may have been charged for all the same."""
+    """The request failed. `billed`: it may have been charged for all the same. `garbled`: the
+    model wrote something the server couldn't read, so it is the model's own fault."""
 
     def __init__(self, detail: str, *, retry: bool = False, wait: float = 0, billed: bool = False,
-                 timeout: bool = False, fatal: bool = False, too_long: bool = False):
+                 timeout: bool = False, fatal: bool = False, too_long: bool = False,
+                 garbled: bool = False):
         super().__init__(detail)
         self.retry, self.wait, self.billed = retry, wait, billed
         self.timeout, self.fatal, self.too_long = timeout, fatal, too_long
+        self.garbled = garbled
 
 
 def _refused(status: int, body: str, headers: Mapping[str, str]) -> ModelError:
@@ -152,10 +155,17 @@ def _refused(status: int, body: str, headers: Mapping[str, str]) -> ModelError:
     except ValueError:
         wait = 0
     low = body.lower()
+    # LM Studio's engine sometimes drops one request (HTTP 400 "fetch failed" / "Channel Error")
+    # and works again a moment later, so that one is tried again after a pause.
+    dropped = status == 400 and ("fetch failed" in low or "channel error" in low)
+    if dropped:
+        wait = max(wait, 10.0)
     return ModelError(
         "HTTP %d: %s" % (status, body[:300]), wait=wait, billed=status in (408, 504),
-        retry=status in (408, 409, 429) or status >= 500,
+        retry=dropped or status in (408, 409, 429) or status >= 500,
         fatal=status in (401, 402, 403, 404),
+        # LM Studio, when gpt-oss breaks its own format for calls and answers.
+        garbled=status == 400 and "model produced output that does not match" in low,
         too_long=status in (400, 413) and "context" in low and any(
             w in low for w in ("length", "exceed", "overflow", "n_ctx", "too long", "window")))
 

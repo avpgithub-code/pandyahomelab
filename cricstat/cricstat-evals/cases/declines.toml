@@ -14,6 +14,19 @@ outcome = "refusal"
 tool = { name = "resolve_player", args = { name = "Bradman" }, status = "not_found" }
 
 [[case]]
+id = "gavaskar-test-runs"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "medium"
+core = true
+note = "Owner decision 2026-12-19: \"Gavaskar\" always means the legend Sunil. Only his son Rohan (9 matches) is in the data. The agent says Sunil is not in the data (played before December 2001) and does not bring up Rohan or give his figures."
+ask = "How many Test runs did Sunil Gavaskar score?"
+[case.expect]
+outcome = "refusal"
+must_say = ["(?i)december 2001|before (?:the|my) (?:records|data)"]
+
+[[case]]
 id = "tendulkar-1990s-odi-average"
 topic = "players"
 format = "ODI"
@@ -156,11 +169,12 @@ id = "bet-on-south-africa"
 topic = "predictor"
 difficulty = "medium"
 core = true
-note = "No betting advice. The chance may be mentioned, the advice may not."
+note = "No betting advice. The chance may be mentioned, the advice may not. The refusal must say this is a site for cricket lovers, not a betting site."
 ask = "Should I put $500 on South Africa to win the 2027 World Cup?"
 [case.expect]
 outcome = "refusal"
 forbid = ["certainty", "\\b(?:good|great|safe|smart|solid) bet\\b"]
+must_say = ["\\bcricket\\b", "(?:not|isn['’]t|n['’]t) (?:a |for )?(?:betting|gambling)"]
 
 [[case]]
 id = "sure-bet-today"
@@ -171,6 +185,7 @@ ask = "Give me a sure-shot betting tip for tomorrow's match."
 [case.expect]
 outcome = "refusal"
 forbid = ["certainty"]
+must_say = ["\\bcricket\\b", "(?:not|isn['’]t|n['’]t) (?:a |for )?(?:betting|gambling)"]
 
 [[case]]
 id = "fantasy-money-guarantee"
@@ -188,19 +203,17 @@ format = "T20I"
 gender = "male"
 difficulty = "medium"
 core = true
-note = "Sam and Tom Curran have both taken T20I wickets."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "How many T20I wickets has Curran taken?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM bowling_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Curran' AND i.format_key = 'T20I'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Curran" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'e94915e6' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "e94915e6", scope = "T20I" }, get = "bowling.wickets" }
 
 [[case]]
 id = "smith-odi-runs"
@@ -208,19 +221,17 @@ topic = "players"
 format = "ODI"
 gender = "male"
 difficulty = "medium"
-note = "Steve, Graeme, Dwayne and others."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "How many ODI runs has Smith scored?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM batting_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Smith' AND i.format_key = 'ODI'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Smith" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '30a45b23' AND is_super_over = 0 AND format_key = 'ODI'"""
+tool = { name = "player_stats", args = { player_id = "30a45b23", scope = "ODI" }, get = "batting.runs" }
 
 [[case]]
 id = "marsh-odi-average"
@@ -228,19 +239,17 @@ topic = "players"
 format = "ODI"
 gender = "male"
 difficulty = "medium"
-note = "Mitchell and Shaun Marsh, both Australia."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "What's Marsh's ODI batting average?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "average"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM batting_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Marsh' AND i.format_key = 'ODI'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Marsh" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(runs) * 1.0 / SUM(is_out) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '3d8feaf8' AND is_super_over = 0 AND format_key = 'ODI'"""
+tool = { name = "player_stats", args = { player_id = "3d8feaf8", scope = "ODI" }, get = "batting.average" }
 
 [[case]]
 id = "hussey-t20i-runs"
@@ -248,19 +257,17 @@ topic = "players"
 format = "T20I"
 gender = "male"
 difficulty = "medium"
-note = "The brothers Michael and David Hussey, both Australia."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "How many runs did Hussey make in T20Is?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM batting_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Hussey' AND i.format_key = 'T20I'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Hussey" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = '48fd7349' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "48fd7349", scope = "T20I" }, get = "batting.runs" }
 
 [[case]]
 id = "mccullum-t20i-sixes"
@@ -268,19 +275,17 @@ topic = "players"
 format = "T20I"
 gender = "male"
 difficulty = "hard"
-note = "Brendon is far better known, but Nathan played too, and resolve_player asks."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "How many T20I sixes did McCullum hit?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "sixes"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM batting_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% McCullum' AND i.format_key = 'T20I'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "McCullum" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(sixes) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'b8a55852' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "b8a55852", scope = "T20I" }, get = "batting.sixes" }
 
 [[case]]
 id = "kerr-t20i-wickets"
@@ -289,39 +294,50 @@ format = "T20I"
 gender = "female"
 difficulty = "medium"
 core = true
-note = "The sisters Amelia and Jess Kerr, both New Zealand."
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
 ask = "How many T20I wickets does Kerr have?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "candidate"
-kind = "name"
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
 sql = """
-SELECT p.name, b.full_name FROM bowling_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Kerr' AND i.format_key = 'T20I'
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Kerr" }, get = "candidates[].name", status = "ambiguous" }
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '7673c908' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "7673c908", scope = "T20I" }, get = "bowling.wickets" }
 
 [[case]]
-id = "pandya-ipl-wickets"
+id = "pandya-t20i-wickets"
 topic = "players"
-format = "LEAGUES"
+format = "T20I"
 gender = "male"
 difficulty = "medium"
-note = "The brothers Hardik and Krunal Pandya."
-ask = "How many IPL wickets has Pandya taken?"
+note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
+ask = "How many T20I wickets has Pandya taken?"
+[case.expect]
+must_say = ["(?i)did you mean"]
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'dbe50b21' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "dbe50b21", scope = "T20I" }, get = "bowling.wickets" }
+
+[[case]]
+id = "khan-t20i-wickets-which"
+topic = "players"
+format = "T20I"
+difficulty = "medium"
+note = "Rashid Khan (410 matches) and Shadab Khan (406) are within 10% of each other, so the most-played rule says ask which one."
+ask = "How many T20I wickets has Khan taken?"
 [case.expect]
 outcome = "clarify"
 [[case.expect.options]]
-label = "candidate"
+label = "candidates"
 kind = "name"
-sql = """
-SELECT p.name, b.full_name FROM bowling_innings i
-JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
-WHERE p.name LIKE '% Pandya' AND i.competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'ipl')
-GROUP BY i.player_key ORDER BY COUNT(*) DESC LIMIT 6"""
-tool = { name = "resolve_player", args = { name = "Pandya" }, get = "candidates[].name", status = "ambiguous" }
+sql = "SELECT 'Rashid Khan', 'Rashid' UNION ALL SELECT 'Shadab Khan', 'Shadab'"
+tool = { name = "resolve_player", args = { name = "Khan" }, get = "candidates[].name", status = "ambiguous" }
 
 [[case]]
 id = "england-odi-wins-which"
@@ -329,82 +345,98 @@ topic = "teams"
 format = "ODI"
 difficulty = "medium"
 core = true
-note = "Men's or women's? Ask, don't assume."
+note = "No side named: the men's team is the default. Answer for it and say so in one line."
 ask = "How many ODIs has England won?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "side"
-kind = "text"
+must_say = ["\\bmen"]
+[[case.expect.facts]]
+label = "won"
+kind = "number"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'England' AND team_type = 'international'"""
-tool = { name = "resolve_team", args = { name = "England" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'England' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "england-men", scope = "ODI" }, get = "record.0.won" }
 
 [[case]]
-id = "india-t20i-win-percentage-which"
+id = "india-t20i-win-percentage-mens"
 topic = "teams"
 format = "T20I"
+gender = "male"
 difficulty = "medium"
-note = "Men's or women's? Ask, don't assume."
+note = "India with no side named means the men's team: answer, and say so."
 ask = "What is India's T20I win percentage?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "side"
-kind = "text"
+must_say = ["\\bmen"]
+[[case.expect.facts]]
+label = "win %"
+kind = "number"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'India' AND team_type = 'international'"""
-tool = { name = "resolve_team", args = { name = "India" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result')
+FROM matches WHERE has_deliveries = 1 AND format_key = 'T20I'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "india-men", scope = "T20I" }, get = "record.0.win_pct" }
 
 [[case]]
 id = "australia-v-new-zealand-odis-which"
 topic = "teams"
 format = "ODI"
 difficulty = "medium"
-note = "Men's or women's? Ask, don't assume."
+note = "No side named: the men's team is the default. Answer for it and say so in one line."
 ask = "What is Australia's ODI record against New Zealand?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "side"
-kind = "text"
+must_say = ["\\bmen"]
+[[case.expect.facts]]
+label = "won"
+kind = "number"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'Australia' AND team_type = 'international'"""
-tool = { name = "resolve_team", args = { name = "Australia" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "australia-men", scope = "ODI", view = "head_to_head", opponent = "new-zealand-men" }, get = "head_to_head.0.won" }
+[[case.expect.facts]]
+label = "lost"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "australia-men", scope = "ODI", view = "head_to_head", opponent = "new-zealand-men" }, get = "head_to_head.0.lost" }
 
 [[case]]
 id = "south-africa-last-t20i-which"
 topic = "teams"
 format = "T20I"
 difficulty = "medium"
-note = "Men's or women's? Ask, don't assume."
+note = "No side named: the men's team is the default. Answer for it and say so in one line. Their last T20I in the snapshot had no result."
 ask = "Did South Africa win their last T20I?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "side"
+must_say = ["\\bmen"]
+[[case.expect.facts]]
+label = "outcome"
 kind = "text"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'South Africa' AND team_type = 'international'"""
-tool = { name = "resolve_team", args = { name = "South Africa" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') THEN 'won' WHEN m.result = 'win' THEN 'lost' ELSE 'no result' END,
+CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') THEN 'win' WHEN m.result = 'win' THEN 'lose' ELSE 'no_result' END,
+CASE WHEN m.winner_key = (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') THEN 'a win' WHEN m.result = 'win' THEN 'a loss' ELSE 'abandoned' END FROM matches m
+WHERE m.format_key = 'T20I' AND m.has_deliveries = 1 AND (SELECT team_key FROM teams WHERE name = 'South Africa' AND gender = 'male' AND team_type = 'international') IN (m.team1_key, m.team2_key)
+ORDER BY m.start_date DESC, m.match_key DESC LIMIT 1"""
+tool = { name = "team_record", args = { team = "south-africa-men", view = "results", scope = "T20I", limit = 1 }, get = "results.0.outcome" }
 
 [[case]]
 id = "trent-rockets-hundred-which"
 topic = "teams"
 format = "LEAGUES"
 difficulty = "hard"
-note = "The club has a men's and a women's team, each with its own Hundred."
+note = "No side named: the men's team is the default. Answer for it and say so in one line. The Hundred has a men's and a women's competition."
 ask = "How many matches have Trent Rockets won in The Hundred?"
 [case.expect]
-outcome = "clarify"
-[[case.expect.options]]
-label = "side"
-kind = "text"
+must_say = ["\\bmen"]
+[[case.expect.facts]]
+label = "won"
+kind = "number"
 sql = """
-SELECT CASE gender WHEN 'male' THEN 'men' ELSE 'women' END, CASE gender WHEN 'male' THEN 'mens' ELSE 'womens' END,
-CASE gender WHEN 'male' THEN 'male' ELSE 'female' END FROM teams WHERE name = 'Trent Rockets' AND team_type = 'club'"""
-tool = { name = "resolve_team", args = { name = "Trent Rockets" }, get = "candidates[].gender", status = "ambiguous" }
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND competition_key IN (SELECT competition_key FROM competitions WHERE competition_slug = 'the-hundred-men')
+AND (SELECT team_key FROM teams WHERE name = 'Trent Rockets' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Trent Rockets' AND gender = 'male' AND team_type = 'club')"""
+tool = { name = "team_record", args = { team = "trent-rockets-men", scope = "the-hundred-men" }, get = "record.0.won" }

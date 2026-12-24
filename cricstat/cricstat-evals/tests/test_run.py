@@ -147,6 +147,25 @@ def test_one_reminder_then_it_counts_as_unreadable(tmp_path, first):
     assert talk(tmp_path, first)[0].ask("How many?").attempt.status == "unreadable"
 
 
+def test_a_whole_valid_answer_written_as_text_counts_and_is_flagged(tmp_path):
+    body = json.dumps(ANSWER)
+    for text in (body, "```json\n%s\n```" % body):
+        t = talk(tmp_path, says(text=text))[0].ask("How many?")
+        assert t.attempt.status == "ok" and t.attempt.as_text and not t.reminded
+        assert t.attempt.response.values == ["7"]
+    for text in ("It is 7. " + body, '{"outcome": "maybe", "values": [], "text": "x"}', "{}"):
+        t = talk(tmp_path, says(text=text), says(submit()))[0].ask("How many?")
+        assert t.reminded and not t.attempt.as_text      # a sentence or bad form: reminded
+
+
+def test_output_the_server_cannot_read_is_the_models_fault(tmp_path):
+    garbled = ModelError("HTTP 400", garbled=True)
+    c, script, _ = talk(tmp_path, garbled, says(submit()))
+    t = c.ask("How many?")
+    assert t.attempt.status == "ok" and t.reminded and script.seen[1][-1] == ("user", REMINDER)
+    assert talk(tmp_path, garbled)[0].ask("How many?").attempt.status == "unreadable"
+
+
 def test_broken_arguments_are_reported_to_the_model(tmp_path):
     c, script, _ = talk(tmp_path, says(C("1", "a", None)), says(submit()))
     assert c.ask("How many?").attempt.status == "ok"
@@ -380,6 +399,7 @@ def test_the_baseline_reads_both_databases(snap):
     assert not failed and json.loads(text)["rows"][0][0] > 0
     system = toolsets.text_to_sql(snap).system
     assert "forecast.forecast_team" in system and "v_player_batting" in system
+    assert '"The 2027 World Cup" always means the men\'s ODI World Cup' in system
 
 
 @pytest.mark.parametrize("sql", [
@@ -449,7 +469,12 @@ def test_chat_completions():
     (401, "no", {"fatal": True, "retry": False}), (429, "slow", {"retry": True, "billed": False}),
     (504, "late", {"retry": True, "billed": True}),
     (400, "exceeds the context length", {"too_long": True, "retry": False}),
-    (400, "bad", {"too_long": False, "fatal": False}),
+    (400, "bad", {"too_long": False, "fatal": False, "garbled": False}),
+    (400, "The model produced output that does not match the expected peg-native format",
+     {"garbled": True, "retry": False}),
+    (400, '{"error":"Engine protocol predict request failed: fetch failed"}',
+     {"retry": True, "wait": 10.0, "garbled": False}),
+    (400, "Error: Channel Error", {"retry": True, "wait": 10.0}),
     (200, "<html>", {"billed": True, "retry": False})])
 def test_refusals_are_understood(status, body, expected):
     p = providers.OpenAIStyle(FREE.model_copy(update={"base_url": "http://x"}), "",
@@ -491,3 +516,19 @@ def test_the_claude_api():
     with pytest.raises(ModelError) as e:
         p.send(p.request("sys", [], ITEMS[:1]), 5)
     assert e.value.retry and e.value.wait == 9 and not e.value.billed and len(sent) == 3
+
+
+def test_did_you_mean_is_added_in_code_once_and_only_to_answers():
+    from cricstat_evals.loop import Submission, Turn, with_follow_up
+    result = ('{"status":"ok","data":{"player":{"name":"Sam Curran","team":"England",'
+              '"matches":509},"alternatives":[{"name":"Tom Curran","team":"England",'
+              '"matches":426}]}}')
+    turn = Turn(ask="q", attempt=Attempt(status="ok"), started="", seconds=0, steps=[
+        {"kind": "tool", "name": "resolve_player", "result": result},
+        {"kind": "tool", "name": "resolve_player", "result": result}])
+    said = with_follow_up(turn, Submission(outcome="answer", values=["75"], text="Sam has 75."))
+    assert said.text == "Sam has 75. Did you mean Tom Curran (England)?"
+    again = with_follow_up(turn, said)
+    assert again.text == said.text
+    ask = Submission(outcome="clarify", values=["a"], text="Which one?")
+    assert with_follow_up(turn, ask).text == "Which one?"

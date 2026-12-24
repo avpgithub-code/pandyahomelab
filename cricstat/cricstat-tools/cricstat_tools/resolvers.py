@@ -5,6 +5,7 @@ from pydantic import Field
 from typing_extensions import Annotated, Literal
 
 from cricstat_tools.client import ApiClient
+from cricstat_tools.legends import DATA_STARTS, gone, is_short_name, legend_for
 from cricstat_tools.registry import Args, Tool
 from cricstat_tools.result import ToolError, ToolResult, fit
 
@@ -15,9 +16,11 @@ Gender = Literal["male", "female"]
 SEARCH_LIMIT = 50        # the API's maximum: filter here, then show a few
 MAX_CANDIDATES = 8
 
-# One name, several players: take the best known only when nobody else comes close. From real
-# names (2026-12): "Kohli" 842 matches v 41 → Virat; "Curran" 509 v 426 and "Babar" 526 v 177 → ask.
-CLEAR_MATCHES, CLEAR_RATIO = 100, 5
+# One name, several players: take the most-played when he has played at least CLEAR_MATCHES and
+# is not within CLOSE_RATIO of the next (so a near tie still asks), and name the runner-up so the
+# answer can say "Did you mean ...?". From real names (2026-12): Kohli 842 v 41 and Curran 509 v
+# 426 → the first; Rao 20 v 2 → ask.
+CLEAR_MATCHES, CLOSE_RATIO = 100, 1.1
 
 
 class ResolvePlayerArgs(Args):
@@ -42,14 +45,21 @@ def _candidates(rows: List[dict], meta: dict, status: str = "ambiguous",
     return ToolResult(status=status, data=data, meta=meta, truncated=cut)
 
 
-def _found(key: str, rows: List[dict], chosen: dict, meta: dict) -> ToolResult:
+def _found(key: str, rows: List[dict], chosen: dict, meta: dict,
+           note: Optional[str] = None) -> ToolResult:
     """The answer, plus who else the name could have meant, so the choice can be shown."""
     others, cut = fit([r for r in rows if r is not chosen], 3)
-    return ToolResult(status="ok", data={key: chosen, "alternatives": others}, meta=meta,
-                      truncated=cut)
+    data = {key: chosen, "alternatives": others}
+    if note and others:
+        data["note"] = note
+    return ToolResult(status="ok", data=data, meta=meta, truncated=cut)
 
 
-def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
+CHOSEN = ("Several players fit this name and the most-played was chosen. Answer for him or her. "
+          "The reply gets a 'Did you mean <the next one>?' line added, so don't ask it yourself.")
+
+
+def _resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     found, meta = client.get("/v1/search", q=args.name, type="player", gender=args.gender,
                              limit=SEARCH_LIMIT)
     # The closest kind of match wins: exact, then a name or surname starting with it, then the rest.
@@ -73,11 +83,50 @@ def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     rows = [p for _, p in ranked]
     pool = sorted((p for t, p in ranked if t == best), key=lambda p: -p["matches"])
     clear = len(pool) == 1 or (pool[0]["matches"] >= CLEAR_MATCHES
-                               and pool[0]["matches"] >= CLEAR_RATIO * pool[1]["matches"])
+                               and pool[0]["matches"] >= CLOSE_RATIO * pool[1]["matches"])
     # A match in the middle of a word ("oot" → Root) is a guess, so it is always confirmed.
     if clear and best < 2:
-        return _found("player", rows, pool[0], meta)
+        return _found("player", rows, pool[0], meta, CHOSEN)
     return _candidates(pool, meta)
+
+
+OFFER_SHARE = 0.25     # a runner-up with under a quarter of the matches isn't offered
+
+
+def did_you_mean(data) -> Optional[str]:
+    """'Did you mean X?' for a resolve_player result that chose one player, or None."""
+    if not isinstance(data, dict) or not data.get("player") or not data.get("alternatives"):
+        return None
+    chosen = data["player"]
+    for a in data["alternatives"]:
+        if a["matches"] >= OFFER_SHARE * chosen["matches"]:
+            return "Did you mean %s%s?" % (a["name"], " (%s)" % a["team"] if a.get("team") else "")
+    return None
+
+
+def _add_note(r: ToolResult, note: str) -> ToolResult:
+    if isinstance(r.data, dict):
+        r.data["note"] = (r.data["note"] + " " if r.data.get("note") else "") + note
+    return r
+
+
+def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
+    r = _resolve_player(client, args)
+    legend = legend_for(args.name)
+    if legend and is_short_name(args.name):
+        # A surname alone means the old player, so a namesake is never handed over in his place.
+        r.status, r.truncated = "not_found", False
+        r.data = {"reason": gone(*legend) + " If the visitor meant a current player with this "
+                                            "name, ask for the full name."}
+    elif r.status == "not_found" and legend:
+        r.data = {"reason": gone(*legend)}
+    elif legend:
+        _add_note(r, "Not to be confused with: " + gone(*legend))
+    if r.status == "ok" and r.data["player"]["matches"] < CLEAR_MATCHES:
+        _add_note(r, "Only %d matches in the data, which starts in %s. If the visitor meant a "
+                     "famous older player, say that player is not in the data and who you "
+                     "found instead." % (r.data["player"]["matches"], DATA_STARTS))
+    return r
 
 
 def _rated_only(client: ApiClient, args: ResolveTeamArgs) -> Optional[ToolResult]:
@@ -99,6 +148,17 @@ def _rated_only(client: ApiClient, args: ResolveTeamArgs) -> Optional[ToolResult
     return None
 
 
+MENS_ONLY = ("The 2027 World Cup is the men's ODI World Cup, and forecast, team_rating and "
+             "fixtures cover men's teams only: for those, use the men's team without asking.")
+
+
+MENS_DEFAULT = ("This name has a men's and a women's team and the visitor didn't say which, so "
+                "the men's team was chosen. Answer for it and say so in one line, such as "
+                "\"I took this as the men's team; ask if you meant the women's.\" If the visitor "
+                "or the conversation is about the women's side, call resolve_team again with "
+                "gender female.")
+
+
 def resolve_team(client: ApiClient, args: ResolveTeamArgs) -> ToolResult:
     found, meta = client.get("/v1/search", q=args.name, type="team", gender=args.gender,
                              limit=SEARCH_LIMIT)
@@ -117,17 +177,29 @@ def resolve_team(client: ApiClient, args: ResolveTeamArgs) -> ToolResult:
               and t["matches"] > max(e["matches"] for e in exact)]
     if len(exact) == 1 and not bigger:
         return _found("team", rows, exact[0], meta)
-    return _candidates(exact + bigger, meta)
+    # A men's and a women's side with the same name, and no gender asked for: take the men's side
+    # and say so (owner rule, 2026-12-19). The women's side stays in 'alternatives'.
+    mens = [t for t in exact if t["gender"] == "male"]
+    if (len(exact) == 2 and len(mens) == 1 and not bigger and not args.gender
+            and {t["gender"] for t in exact} == {"male", "female"}
+            and exact[0]["team_type"] == exact[1]["team_type"]):
+        return _found("team", exact + [t for t in rows if t not in exact], mens[0], meta,
+                      note=MENS_DEFAULT)
+    both = {t["gender"] for t in exact if t["team_type"] == "international"} == {"male", "female"}
+    return _candidates(exact + bigger, meta, reason=MENS_ONLY if both else None)
 
 
 RESOLVE_PLAYER = Tool(
     "resolve_player",
     "Find a cricketer's player_id from a name. Call this before any tool that needs a player_id. "
-    "If the status is 'ambiguous', ask the visitor which candidate they mean.",
+    "If the status is 'ok', use that player: it is the most-played, and the other names that fit "
+    "are in 'alternatives'. If the status is 'ambiguous', ask which candidate they mean.",
     ResolvePlayerArgs, resolve_player)
 
 RESOLVE_TEAM = Tool(
     "resolve_team",
     "Find a team's slug from its name. Call this before any tool that needs a team. Most "
-    "countries have a men's and a women's team: if the status is 'ambiguous', ask which one.",
+    "countries and some clubs have a men's and a women's team: with no gender given, the men's "
+    "team is chosen (see the note) unless the visitor or the conversation is about women, "
+    "then pass gender 'female'. If the status is 'ambiguous', ask which candidate they mean.",
     ResolveTeamArgs, resolve_team)

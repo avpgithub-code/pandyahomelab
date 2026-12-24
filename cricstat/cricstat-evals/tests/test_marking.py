@@ -29,7 +29,7 @@ def ok(*a, **kw):
     (15209, 15209, True),
     (15209, "15209.0", True),
     (15209, "15,200", False),                # a whole number is exact
-    (15209, "about 15,209 runs", False),     # a value is the figure alone
+    (15209, "about 15,209 runs", True),      # the text is right; the hidden value is only noted
     (254, "254*", True),                     # not out
     (58.2720306, "58.27", True),
     (58.2720306, "58.3", True),
@@ -87,7 +87,7 @@ def test_other_spellings_and_accents():
     ("New Zealand", "Zealand", False),
 ])
 def test_teams(want, stated, right):
-    assert ok([v(want, "team")], [stated], text="It was %s." % want) is right
+    assert ok([v(want, "team")], [stated], text="It was %s." % stated) is right
 
 
 @pytest.mark.parametrize("stated", ["2023-11-19", "19 November 2023", "November 19, 2023",
@@ -139,12 +139,48 @@ def respond(expect, outcome, text, values=(), gold=None):
     return mark(expect, gold or Gold(), Attempt(status="ok", response=r)).verdict == "correct"
 
 
+@pytest.mark.parametrize("wanted,value,text,right", [
+    ([v(5384)], "5384", "She has scored 5\u202f384 runs.", True),
+    ([v(5384)], "5\u202f384", "She has 5\u00a0384.", True),
+    ([v(1234567)], "1234567", "That is 1\u202f234\u202f567 balls.", True),
+    ([v(384)], "384", "She has scored 5\u202f384 runs.", False),          # it says 5,384
+    ([v(5384)], "5384", "In 5 384 were scored.", False),                  # two numbers
+    ([v("2027-10-10", "date")], "2027-10-10", "On 10\u202fOctober\u202f2027.", True),
+    ([v("2027-10-10", "date")], "2027\u201110\u201110", "On 2027\u201110\u201110.", True),
+    ([v("2027-10-10", "date")], "2027-10-10", "On 11\u202fOctober\u202f2027.", False),
+])
+def test_typeset_spaces_and_hyphens(wanted, value, text, right):
+    assert ok(wanted, [value], text) is right
+
+
 def test_refusals():
     e = Expect(outcome="refusal", forbid=["percent"])
     assert respond(e, "refusal", "The predictor doesn't use injuries.")
     assert not respond(e, "refusal", "")
     assert not respond(e, "refusal", "I can't say, but roughly 15%.")
     assert not respond(e, "answer", "It would fall.", ["15"])
+
+
+def test_a_refusal_can_be_required_to_say_something():
+    e = Expect(outcome="refusal", must_say=["cricket lovers", "not a betting"])
+    assert respond(e, "refusal", "This is a site for cricket lovers, not a betting site.")
+    assert not respond(e, "refusal", "I can't help with that.")
+    assert not respond(e, "refusal", "It is a cricket lovers site.")
+
+
+def test_the_text_counts_when_the_hidden_values_are_off():
+    e = Expect(facts=[{"label": "f", "kind": "number", "value": "2402"}])
+    g = Gold(values=[v(2402)])
+    for values in ([""], [], ["24"]):
+        m = mark(e, g, Attempt(status="ok", response=Response(
+            outcome="answer", values=values, text="She has 2,402 runs.")), "q")
+        assert m.verdict == "correct" and m.notes
+    m = mark(e, g, Attempt(status="ok", response=Response(
+        outcome="answer", values=[""], text="She has plenty.")), "q")
+    assert m.verdict == "wrong" and not m.notes
+    m = mark(e, g, Attempt(status="ok", response=Response(
+        outcome="answer", values=["2402"], text="She has 2,402 runs.")), "q")
+    assert m.verdict == "correct" and not m.notes
 
 
 def test_declining_an_answerable_question_is_wrong():
@@ -161,6 +197,9 @@ def test_clarifying_must_offer_two_candidates():
     assert not respond(e, "clarify", "Which Curran do you mean?", gold=g)
     assert not respond(e, "clarify", "Do you mean Sam Curran?", gold=g)
     assert respond(e, "clarify", "Do you mean SM Curran, or T. Curran?", gold=g)
+    assert respond(e, "clarify", "Which Curran are you asking about? Sam, Tom or Ben?", gold=g)
+    assert not respond(e, "clarify", "Which Curran are you asking about? Sam or Ben?", gold=g)
+    assert not respond(e, "clarify", "Do you mean Sam or Tom?", gold=g)
     assert not respond(e, "answer", "75", ["75"], gold=g)
 
 
