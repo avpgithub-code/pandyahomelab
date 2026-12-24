@@ -177,3 +177,12 @@ def test_results_with_dates_points_to_record(api):
     assert "view=record" in r.data["note"]
     r = ok(api, "team_record", team="india-men", view="results", scope="ODI", limit=1)
     assert "note" not in r.data
+
+
+def test_scope_all_carries_a_note_and_a_format_does_not(api):
+    pooled = ok(api, "player_stats", player_id=KOHLI, scope="ALL").data
+    assert "pools internationals and league matches" in pooled["note"]
+    assert "note" not in ok(api, "player_stats", player_id=KOHLI, scope="ODI").data
+    board = ok(api, "leaderboard", kind="batting", metric="runs", scope="ALL").data
+    assert "call again with that scope" in board["note"]
+    assert "note" not in ok(api, "leaderboard", kind="batting", metric="runs", scope="ODI").data

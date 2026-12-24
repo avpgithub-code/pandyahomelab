@@ -16,9 +16,19 @@ LEAGUE_SLUGS = ("ipl (Indian Premier League), bbl (Big Bash League), psl, cpl, s
                 "wbbl (Women's Big Bash League), the-hundred-women")
 Scope = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]+$", max_length=60)]
 Date = Annotated[str, Field(pattern=r"^\d{4}(-\d{2}){0,2}$")]
-SCOPE = ("TEST, ODI or T20I for internationals; one league slug: " + LEAGUE_SLUGS +
+SCOPE = ("Use the format the question names: TEST, ODI or T20I (internationals only). If it names "
+         "none, use ODI. For one league, its slug: " + LEAGUE_SLUGS +
          "; LEAGUES for all featured leagues pooled (never use it for one named league); "
-         "ALL for official internationals and featured leagues together.")
+         "ALL only when the visitor asks for every international and league match together: it is "
+         "not a format, and its totals are far larger than any one format's.")
+ALL_NOTE = ("scope ALL pools internationals and league matches, so these totals are not any one "
+            "format's. If the question names a format (Test, ODI, T20I), call again with that scope.")
+
+
+def _warn_if_all(r: ToolResult, scope: str) -> ToolResult:
+    if scope == "ALL" and r.status == "ok" and isinstance(r.data, dict):
+        r.data["note"] = ALL_NOTE
+    return r
 DATE = "A date (2020-01-31), a year (2020) or a season (2023-24)."
 
 RATIOS = ("average", "strike_rate", "economy", "bowling_average", "bat_strike_rate",
@@ -130,7 +140,7 @@ def player_stats(client: ApiClient, args: PlayerStatsArgs) -> ToolResult:
             "reason": "This player has nothing recorded for scope %s%s." % (
                 args.scope, " against %r" % args.opponent if args.opponent else ""),
             "scopes_played": {s["scope"]: s["matches"] for s in scopes}})
-    return ToolResult(status="ok", data=data, meta=meta, truncated=short)
+    return _warn_if_all(ToolResult(status="ok", data=data, meta=meta, truncated=short), args.scope)
 
 
 # ── leaderboard ──
@@ -179,10 +189,10 @@ def leaderboard(client: ApiClient, args: LeaderboardArgs) -> ToolResult:
              "name": r["full_name"] or r["name"], "latest_team": r["team"]},
             **tidy(r, BOARD_KEYS[args.kind])))
     kept, short = fit(ranked, args.limit, 5500)
-    return ToolResult(status="ok", meta=meta, truncated=short, data={
+    return _warn_if_all(ToolResult(status="ok", meta=meta, truncated=short, data={
         "kind": args.kind, "metric": args.metric, "scope": args.scope,
         "gender": args.gender or "any",
-        "qualification": meta["qualification"], "players": kept})
+        "qualification": meta["qualification"], "players": kept}), args.scope)
 
 
 # ── How a match ended ──
