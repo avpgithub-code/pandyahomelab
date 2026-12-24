@@ -148,7 +148,8 @@ def test_match_summary(capi):
 # ── What can't be answered ──
 @pytest.mark.parametrize("tool, args, status, says", [
     ("player_stats", {"player_id": KOHLI, "date_from": "2020"}, "unsupported", "date_from"),
-    ("player_stats", {"player_id": KOHLI, "view": "phases"}, "unsupported", "limited-overs"),
+    ("player_stats", {"player_id": KOHLI, "view": "phases", "scope": "ALL"}, "unsupported",
+     "limited-overs"),
     ("player_stats", {"player_id": KOHLI, "opponent": "india-men"}, "unsupported", "opponents"),
     ("player_stats", {"player_id": KOHLI, "scope": "odi"}, "unsupported", "ODI"),
     ("player_stats", {"player_id": "Kohli"}, "unsupported", "player_id"),
@@ -186,3 +187,10 @@ def test_scope_all_carries_a_note_and_a_format_does_not(api):
     board = ok(api, "leaderboard", kind="batting", metric="runs", scope="ALL").data
     assert "call again with that scope" in board["note"]
     assert "note" not in ok(api, "leaderboard", kind="batting", metric="runs", scope="ODI").data
+
+
+def test_no_scope_means_odi(api):
+    for tool, args in (("player_stats", {"player_id": KOHLI}),
+                       ("leaderboard", {"kind": "batting", "metric": "runs"})):
+        left_out = ok(api, tool, **args).data
+        assert left_out == ok(api, tool, scope="ODI", **args).data and "note" not in left_out

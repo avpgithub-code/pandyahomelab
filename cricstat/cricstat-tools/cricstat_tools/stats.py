@@ -22,7 +22,8 @@ SCOPE = ("Use the format the question names: TEST, ODI or T20I (internationals o
          "ALL only when the visitor asks for every international and league match together: it is "
          "not a format, and its totals are far larger than any one format's.")
 ALL_NOTE = ("scope ALL pools internationals and league matches, so these totals are not any one "
-            "format's. If the question names a format (Test, ODI, T20I), call again with that scope.")
+            "format's. If the question names a format (Test, ODI, T20I), call again with that "
+            "scope.")
 
 
 def _warn_if_all(r: ToolResult, scope: str) -> ToolResult:
@@ -67,7 +68,7 @@ class PlayerStatsArgs(Args):
         "career", description="career: totals. years: by calendar year. phases: powerplay, middle "
                               "and death overs; needs one limited-overs scope. opponents, venues, "
                               "seasons: split that way.")
-    scope: Scope = Field("ALL", description=SCOPE)
+    scope: Scope = Field("ODI", description=SCOPE)
     opponent: Optional[Annotated[str, BeforeValidator(_slugify), Field(
         pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=80)]] = Field(
         None, description="Only with view=opponents: just this team. " + TEAM + " A plain name "
@@ -150,7 +151,7 @@ class LeaderboardArgs(Args):
                     "dots"] = Field(
         description="batting: runs, average, strike_rate, hundreds, sixes. bowling: wickets, "
                     "economy, average, strike_rate, dots.")
-    scope: Scope = Field("ALL", description=SCOPE)
+    scope: Scope = Field("ODI", description=SCOPE)
     gender: Optional[Literal["male", "female"]] = Field(
         None, description="Leave out only if men and women should be ranked together.")
     date_from: Optional[Date] = Field(None, description=DATE)

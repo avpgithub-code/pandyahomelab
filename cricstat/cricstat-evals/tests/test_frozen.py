@@ -60,7 +60,7 @@ def test_tools_and_expected_answers_agree_on_the_snapshot(snap):
             sql="SELECT 100 * probability FROM forecast.forecast_team WHERE stage = 'champion' "
                 "AND team_uid = 'india-men' ORDER BY forecast_id DESC LIMIT 1"))
     with snapshot.api(snap) as api:
-        stats = TOOLS.call(api, "player_stats", {"player_id": pid})
+        stats = TOOLS.call(api, "player_stats", {"player_id": pid, "scope": "ALL"})
         assert stats.data["batting"]["runs"] == runs.values[0].value > 0
         f = TOOLS.call(api, "forecast", {"team": "india-men"})
         assert f.data["chances_pct"]["Win the World Cup"] == chance.values[0].value == 60

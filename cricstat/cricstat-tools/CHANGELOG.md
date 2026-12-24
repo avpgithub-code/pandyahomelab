@@ -3,6 +3,7 @@
 ## 0.1.0 (unreleased)
 - `resolve_player`: the old-players list is reviewed, with 17 more names and other forms of names; a surname alone now answers for the old player instead of returning a current namesake (PHL-31).
 - `player_stats` and `leaderboard`: scope text says to use the named format (ODI if none); a reply with scope ALL carries a note that its totals pool internationals and leagues (PHL-31).
+- `player_stats` and `leaderboard`: a call with no scope now gets ODI, not ALL (PHL-31).
 - Tool foundation (PHL-20): API client, typed inputs, one result shape, 6 KB size limit, registry with JSON schemas.
 - Tools: `resolve_player`, `resolve_team`.
 - `resolve_team`: when a country's men's and women's teams both match, it says the 2027 World Cup is the men's (PHL-31).
