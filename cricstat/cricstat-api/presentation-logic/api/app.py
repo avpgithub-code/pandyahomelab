@@ -278,6 +278,12 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
                                                         date_to, limit, offset)
         return envelope(request, data, defs, more)
 
+    @app.get("/v1/world-cups/finals")
+    def world_cup_finals(request: Request, format: str = "ODI", gender: Optional[str] = None,
+                         year: Optional[int] = Query(None, ge=1970, le=2100)):
+        return envelope(request, matches_service.world_cup_finals(db, format, gender, year), {},
+                        extra_filters={"format": format, "gender": gender or "male"})
+
     @app.get("/v1/matches/{match_id}")
     def match(request: Request, match_id: str):
         return envelope(request, *matches_service.scorecard(db, match_id))

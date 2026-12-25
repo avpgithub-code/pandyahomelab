@@ -31,6 +31,7 @@ TOOLS.call(api, "resolve_player", {"name": "Kohli"}) # → ToolResult(status, da
 | `leaderboard(kind, metric, scope?, …filters)` | Ranked players, and the minimum needed to be listed |
 | `team_record(team, view?, scope?, …filters)` | Wins and losses, head-to-head, or recent results with match ids |
 | `match_summary(match_id)` | Result, toss, and each innings' score and top 3 players |
+| `world_cup_final(format?, gender?, year?)` | A World Cup final without naming the teams; men's ODI and the latest unless asked otherwise |
 
 The predictor tools cover men's ODI teams only. Chances are in percent; one below 0.1 is given as `"<0.1"`.
 Afghanistan's men are in the predictor but not in the match statistics, so `resolve_team` finds them through the

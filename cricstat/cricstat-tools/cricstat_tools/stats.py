@@ -298,22 +298,72 @@ def _result_row(r: dict) -> dict:
                    for s in r["scores"]]})
 
 
+# ── world_cup_final ──
+def _final_format(v: Any) -> Any:
+    """'T20' is what visitors say."""
+    if isinstance(v, str):
+        v = v.strip().upper()
+        return "T20I" if v == "T20" else v
+    return v
+
+
+class WorldCupFinalArgs(Args):
+    format: Annotated[Literal["ODI", "T20I"], BeforeValidator(_final_format)] = Field(
+        "ODI", description="ODI unless the question says T20.")
+    gender: Literal["male", "female"] = Field(
+        "male", description="male unless the question says women.")
+    year: Optional[int] = Field(
+        None, ge=1970, le=2100,
+        description="The year the final was played. Leave out for the latest final.")
+
+
+def world_cup_final(client: ApiClient, args: WorldCupFinalArgs) -> ToolResult:
+    rows, meta = client.get("/v1/world-cups/finals", format=args.format, gender=args.gender)
+    name = "%s %s World Cup" % ("Women's" if args.gender == "female" else "Men's",
+                                "T20" if args.format == "T20I" else "ODI")
+    years = [int(m["date"][:4]) for m in rows]
+    found = [m for m in rows if args.year in (None, int(m["date"][:4]))]
+    if not found:
+        reason = "No %s final%s in the data." % (name, " for %d" % args.year if args.year else "")
+        if args.gender == "female" and args.year == 2009:
+            reason += " The 2009 tournament was played, but its final is not in the data."
+        return ToolResult(status="not_found", meta=meta,
+                          data={"reason": reason, "years_with_a_final": years})
+    m = found[0]
+    data = tidy({
+        "tournament": name, "year": int(m["date"][:4]), "match_id": m["match_id"],
+        "date": m["date"], "teams": [{"name": t["name"], "slug": t["slug"]} for t in m["teams"]],
+        "result": _ending(m) + method(m["method"]), "winner": m["winner"], "venue": m["venue"],
+        "city": m["city"],
+        "scores": ["%s: %s" % (t["name"], ", ".join(t["innings"]))
+                   for t in m["teams"] if t["innings"]]})
+    data["years_with_a_final"] = years
+    data["note"] = ("Say which year this final was. For the player of the match or who scored "
+                    "what, call match_summary with this match_id.")
+    return ToolResult(status="ok", meta=meta, data=data)
+
+
+def _ending(m: dict) -> str:
+    """How a match row ended, in words."""
+    if m["result"] == "win":
+        if m["decided_by"] == "award":
+            return "%s were awarded the match" % m["winner"]
+        return "%s won%s" % (m["winner"], " by " + m["margin"] if m["margin"] else "")
+    if m["result"] == "tie":
+        return tie_break(m["winner"], m["decided_by"])
+    return {"draw": "Drawn"}.get(m["result"], "No result")
+
+
 # ── match_summary ──
 class MatchSummaryArgs(Args):
     match_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_]+$", max_length=20)] = Field(
-        description="From team_record with view=results and date_from/date_to set to the "
-                    "match day. Never make one up.")
+        description="From world_cup_final, or from team_record with view=results and "
+                    "date_from/date_to set to the match day. Never make one up.")
 
 
 def match_summary(client: ApiClient, args: MatchSummaryArgs) -> ToolResult:
     m, meta = client.get("/v1/matches/" + args.match_id)
-    if m["result"] == "win":
-        ending = ("%s were awarded the match" % m["winner"] if m["decided_by"] == "award" else
-                  "%s won%s" % (m["winner"], " by " + m["margin"] if m["margin"] else ""))
-    elif m["result"] == "tie":
-        ending = tie_break(m["winner"], m["decided_by"])
-    else:
-        ending = {"draw": "Drawn"}.get(m["result"], "No result")
+    ending = _ending(m)
     toss = m["toss"]
     data = tidy({
         "match_id": m["match_id"], "date": m["date"],
@@ -363,6 +413,13 @@ LEADERBOARD = Tool(
     "needed to be listed. latest_team is the team of the player's latest match, not necessarily "
     "the one they played for in this list.",
     LeaderboardArgs, leaderboard)
+
+WORLD_CUP_FINAL = Tool(
+    "world_cup_final",
+    "A World Cup final (the ICC ODI or T20 World Cup, men's or women's): date, both teams, "
+    "winner, scores and match_id. No team is needed: use it for any question about a World Cup "
+    "final that has been played. Not for the World Test Championship or league finals.",
+    WorldCupFinalArgs, world_cup_final)
 
 TEAM_RECORD = Tool(
     "team_record",

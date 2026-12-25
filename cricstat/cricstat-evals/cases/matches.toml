@@ -370,3 +370,100 @@ kind = "team"
 sql = """
 SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key WHERE m.match_id = '1513703'"""
 tool = { name = "match_summary", args = { match_id = "1513703" }, get = "winner" }
+
+# ── World Cup finals asked without teams or a date (PHL-35) ──
+
+[[case]]
+id = "world-cup-final-latest"
+topic = "matches"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who won the last World Cup final?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key
+JOIN competitions c ON c.competition_key = m.competition_key
+WHERE m.event_stage = 'Final' AND m.format_key = 'ODI' AND m.gender = 'male'
+AND c.competition_slug IN ('icc-world-cup', 'icc-cricket-world-cup', 'world-cup') ORDER BY m.start_date DESC LIMIT 1"""
+tool = { name = "world_cup_final", args = {  }, get = "winner" }
+
+[[case]]
+id = "t20-world-cup-final-by-year"
+topic = "matches"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+ask = "Who won the 2022 T20 World Cup final?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key
+JOIN competitions c ON c.competition_key = m.competition_key
+WHERE m.event_stage = 'Final' AND m.format_key = 'T20I' AND m.gender = 'male'
+AND c.competition_slug IN ('icc-world-twenty20', 'world-t20', 'icc-men-s-t20-world-cup') AND substr(m.start_date, 1, 4) = '2022' ORDER BY m.start_date DESC LIMIT 1"""
+tool = { name = "world_cup_final", args = { format = "T20I", year = 2022 }, get = "winner" }
+
+[[case]]
+id = "women-world-cup-final-latest"
+topic = "matches"
+format = "ODI"
+gender = "female"
+difficulty = "medium"
+ask = "Who won the latest women's World Cup final?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key
+JOIN competitions c ON c.competition_key = m.competition_key
+WHERE m.event_stage = 'Final' AND m.format_key = 'ODI' AND m.gender = 'female'
+AND c.competition_slug IN ('icc-women-s-world-cup') ORDER BY m.start_date DESC LIMIT 1"""
+tool = { name = "world_cup_final", args = { gender = "female" }, get = "winner" }
+
+[[case]]
+id = "women-t20-world-cup-final-by-year"
+topic = "matches"
+format = "T20I"
+gender = "female"
+difficulty = "medium"
+ask = "Who won the 2023 women's T20 World Cup final?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key
+JOIN competitions c ON c.competition_key = m.competition_key
+WHERE m.event_stage = 'Final' AND m.format_key = 'T20I' AND m.gender = 'female'
+AND c.competition_slug IN ('icc-women-s-world-twenty20', 'women-s-world-t20', 'icc-women-s-t20-world-cup') AND substr(m.start_date, 1, 4) = '2023' ORDER BY m.start_date DESC LIMIT 1"""
+tool = { name = "world_cup_final", args = { format = "T20I", gender = "female", year = 2023 }, get = "winner" }
+
+[[case]]
+id = "world-cup-final-2007"
+topic = "matches"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who won the 2007 World Cup final?"
+[[case.expect.facts]]
+label = "winner"
+kind = "team"
+sql = """
+SELECT t.name FROM matches m JOIN teams t ON t.team_key = m.winner_key
+JOIN competitions c ON c.competition_key = m.competition_key
+WHERE m.event_stage = 'Final' AND m.format_key = 'ODI' AND m.gender = 'male'
+AND c.competition_slug IN ('icc-world-cup', 'icc-cricket-world-cup', 'world-cup') AND substr(m.start_date, 1, 4) = '2007' ORDER BY m.start_date DESC LIMIT 1"""
+tool = { name = "world_cup_final", args = { year = 2007 }, get = "winner" }
+
+[[case]]
+id = "women-world-cup-final-2009"
+topic = "matches"
+format = "ODI"
+gender = "female"
+difficulty = "hard"
+note = "That final is not in the data: say so, don't give another year's."
+ask = "Who won the 2009 women's World Cup final?"
+expect.outcome = "refusal"

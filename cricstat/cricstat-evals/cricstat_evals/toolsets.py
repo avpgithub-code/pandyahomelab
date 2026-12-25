@@ -61,7 +61,8 @@ format, or one per league). Only your reply is limited: end every turn with exac
 TOOLS_ONLY = """
 
 Look up a player or team first to get its id. Prefer the specific tools; use run_sql only when \
-none of them can answer."""
+none of them can answer. For a World Cup final that has been played, call world_cup_final: it \
+needs no team, so don't ask which teams played."""
 
 SQL_ONLY = """
 

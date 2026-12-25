@@ -20,11 +20,13 @@ def _load(filename):
 _api = _load("conftest.py")             # first: it also puts cricstat-api on sys.path
 _forecast = _load("test_forecast.py")
 _scorecard = _load("test_scorecard.py")
+_finals = _load("test_finals.py")
 
 home, client = _api.home, _api.client
 forecast_db, fclient = _forecast.forecast_db, _forecast.fclient
 
 cards = _scorecard.cards                # matches that end in every way the data has
+cups = _finals.cups                     # World Cup finals and look-alikes
 
 
 @pytest.fixture

@@ -1,5 +1,5 @@
 """Match list with innings scores, one match's scorecard, and leaderboards (F5 §3)."""
-from typing import Dict, List, NamedTuple, Optional
+from typing import Dict, List, NamedTuple, Optional, Tuple
 
 from db_logic.repository.db import ServingDB
 from db_logic.repository.players_repo import _dates
@@ -37,6 +37,17 @@ def matches(db: ServingDB, scope: Optional[str], gender: Optional[str], team_key
     return db.all(
         _MATCH % "" + " WHERE m.has_deliveries = 1 %s ORDER BY m.end_date DESC, m.match_id DESC"
         " LIMIT ? OFFSET ?" % where, args + [limit, offset])
+
+
+def finals(db: ServingDB, format_key: str, gender: str, slugs: Tuple[str, ...],
+           year: Optional[int]) -> List[dict]:
+    """The matches marked Final in these competitions, newest first. A final with no play counts."""
+    sql = (_MATCH % "" + " WHERE m.event_stage = 'Final' AND m.format_key = ? AND m.gender = ?"
+           " AND c.competition_slug IN (%s)" % ", ".join("?" * len(slugs)))
+    args = [format_key, gender, *slugs]
+    dates, dargs = _dates("m.start_date", *((str(year) + "-01-01", str(year) + "-12-31")
+                                            if year else (None, None)))
+    return db.all(sql + dates + " ORDER BY m.start_date DESC, m.match_id DESC", args + dargs)
 
 
 def match(db: ServingDB, match_id: str) -> Optional[dict]:
