@@ -1,6 +1,7 @@
 # Changelog — cricstat-tools
 
 ## 0.1.0 (unreleased)
+- `world_cup_final`: a World Cup final by format, men's or women's and year, with no team needed (PHL-35).
 - `resolve_player`: the old-players list is reviewed, with 17 more names and other forms of names; a surname alone now answers for the old player instead of returning a current namesake (PHL-31).
 - `player_stats` and `leaderboard`: scope text says to use the named format (ODI if none); a reply with scope ALL carries a note that its totals pool internationals and leagues (PHL-31).
 - `player_stats` and `leaderboard`: a call with no scope now gets ODI, not ALL (PHL-31).

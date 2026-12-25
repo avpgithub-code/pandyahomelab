@@ -14,6 +14,16 @@ PHASES = ("powerplay", "middle", "death")
 MULTI_DAY_MIN_BALLS = 2000        # Test bowling records usually ask for this many, not 100 overs
 
 
+# The ICC World Cups under every name Cricsheet has used for them. Matched exactly, so that
+# qualifiers and regional events with "World Cup" and a Final of their own stay out. A new name
+# has to be added here, or the latest final stays the one before.
+WORLD_CUPS = {
+    ("ODI", "male"): ("icc-world-cup", "icc-cricket-world-cup", "world-cup"),
+    ("T20I", "male"): ("icc-world-twenty20", "world-t20", "icc-men-s-t20-world-cup"),
+    ("ODI", "female"): ("icc-women-s-world-cup",),
+    ("T20I", "female"): ("icc-women-s-world-twenty20", "women-s-world-t20",
+                         "icc-women-s-t20-world-cup"),
+}
 TOP_PLAYERS = 3                   # batters and bowlers shown per innings of a scorecard
 
 
@@ -80,6 +90,16 @@ def list_matches(db: ServingDB, scope: Optional[str], g: Optional[str], team: Op
     limit, offset = page(limit, offset)
     rows = matches_repo.matches(db, scope, g, team_key, d_from, d_to, limit + 1, offset)
     return with_scores(db, rows[:limit]), {}, len(rows) > limit
+
+
+def world_cup_finals(db: ServingDB, format_key: str, g: Optional[str],
+                     year: Optional[int]) -> List[dict]:
+    """World Cup finals, newest first: ODI and men's unless asked otherwise."""
+    if format_key not in ("ODI", "T20I"):
+        raise BadFilter("format is ODI or T20I")
+    g = gender(g) or "male"
+    rows = matches_repo.finals(db, format_key, g, WORLD_CUPS[format_key, g], year)
+    return with_scores(db, rows)
 
 
 def scorecard(db: ServingDB, match_id: str) -> Tuple[dict, dict]:

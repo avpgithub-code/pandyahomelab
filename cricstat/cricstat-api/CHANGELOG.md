@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added (2026-12-24, PHL-35)
+- `GET /v1/world-cups/finals`: ODI and T20I World Cup finals, newest first; filters format (default ODI), gender
+  (default male) and year. Tournament names are listed in `matches_service.WORLD_CUPS`; qualifiers are left out.
+
 ### Added (2026-12-15, PHL-23)
 - `GET /v1/matches/{match_id}`: summary scorecard with toss, player of the match, each innings' score and target, its top
   3 batters and bowlers, and super overs listed apart.

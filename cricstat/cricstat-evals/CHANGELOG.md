@@ -1,6 +1,7 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- Six questions about World Cup finals asked without teams or a date, and a line telling the model to use `world_cup_final` (PHL-35).
 - Foundation (PHL-27): question format, frozen data, expected answers from separate SQL, marking in code, scores.
 - 150 single questions, 18 to decline and 12 to ask back (PHL-28), each answer checked against the real tools.
 - 30 conversations of three turns (PHL-29), each answer checked the same way.
