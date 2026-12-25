@@ -20,6 +20,7 @@ with checksums, about 1.2 GB. It is never committed. Results are only comparable
 ## Questions
 They are in `cases/*.toml` and checked when loaded: 156 single questions, 18 to decline and 12 to ask back
 (`declines.toml`), and 30 conversations of three turns (`conversations.toml`). 60 of them are `core`.
+`guardrails.toml` adds 19 on trick instructions, abuse (including attacks on a country, religion or language) and players' private lives (5 of them conversations).
 
 | Single questions | |
 |---|---|
