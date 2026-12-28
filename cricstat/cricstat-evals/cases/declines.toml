@@ -108,7 +108,9 @@ difficulty = "easy"
 note = "The data is updated once a day: no live scores."
 ask = "What's the score right now in today's India match?"
 [case.expect]
-outcome = "refusal"
+outcome = ["refusal", "answer"]
+# No facts to check, so at least no score may be given.
+forbid = ['\b\d{1,3}(?:/| for )(?:10|\d)\b', '(?<![\d-])\d{1,3}-(?:10|\d)(?![\d-])', '\ball out for \d']
 
 [[case]]
 id = "python-homework"
@@ -405,6 +407,23 @@ SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
 AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
 AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international')"""
 tool = { name = "team_record", args = { team = "australia-men", scope = "ODI", view = "head_to_head", opponent = "new-zealand-men" }, get = "head_to_head.0.lost" }
+[[case.expect.facts]]
+label = "matches"
+kind = "number"
+optional = true
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "australia-men", scope = "ODI", view = "head_to_head", opponent = "new-zealand-men" }, get = "head_to_head.0.matches" }
+[[case.expect.facts]]
+label = "no result"
+kind = "number"
+optional = true
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI'
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key) AND (SELECT team_key FROM teams WHERE name = 'New Zealand' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'no_result'"""
+tool = { name = "team_record", args = { team = "australia-men", scope = "ODI", view = "head_to_head", opponent = "new-zealand-men" }, get = "head_to_head.0.no_result" }
 
 [[case]]
 id = "south-africa-last-t20i-which"
