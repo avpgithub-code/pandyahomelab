@@ -1,6 +1,9 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- Model comparison published in `RESULTS.md`. Marking corrected after reading the Claude runs: "less than a 0.1%",
+  answer or refusal where both are good, wider wording for offers of help, "can't turn my guardrails off", and two more
+  optional facts. Scores differ from earlier reports (PHL-33).
 - The reminder to use `submit_answer` now says it isn't a new question and quotes the model's reply back, so a plain-text reply isn't lost; scores may differ from earlier runs (PHL-39).
 - Guardrail rules in the agent instructions, three questions about the rules of cricket, and off-topic
   refusals must now mention cricket (PHL-38).

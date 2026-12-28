@@ -2,6 +2,7 @@
 
 The exam for Ask the Analyst (PHL-3): fixed questions, frozen data and marking in code, so that models can be compared
 fairly. It tests the same tools and API that visitors use.
+The scores and the recommended model are in [RESULTS.md](RESULTS.md).
 
 ```
 python -m cricstat_evals snapshot <folder with the databases> <folder for snapshots>
@@ -115,7 +116,8 @@ settings, questions or instructions: give it a new name.
 
 **Did it use cricstat?** `report` checks this with `spans.jsonl`; the lines shown during a run don't have it yet.
 - A right answer without any data from a successful tool call, in that turn or an earlier one, came from the model's
-  memory. It is listed as "right, but not from cricstat" and counts as wrong. Refusals and questions back need no data.
+  memory. It is listed as "right, but not from cricstat" and counts as wrong. Refusals, questions back and turns with no
+  figures to state need no data.
 - "look at" lists stated values that are in no tool result. The score doesn't change, because some answers are
   calculated. It is only a hint: a small number is easily found somewhere in the results by chance.
 

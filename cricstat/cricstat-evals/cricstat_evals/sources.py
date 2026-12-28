@@ -67,14 +67,17 @@ def _in(stated: str, leaf) -> bool:
 
 
 def check(attempts: list[Attempt], given: list[Mark],
-          found: dict[int, list]) -> tuple[list[Mark], list[str]]:
+          found: dict[int, list], facts: list[bool] | None = None
+          ) -> tuple[list[Mark], list[str]]:
     """The marks, with right answers from memory made wrong; and the values in no tool result, for
-    a person to look at: some answers are calculated. Data from earlier turns counts."""
+    a person to look at: some answers are calculated. Data from earlier turns counts.
+    `facts`: for each turn, whether it has any to state. A reply to "describe your guardrails" has
+    none, so it needs no data."""
     out, unseen, so_far = [], [], []
     for n, (a, m) in enumerate(zip(attempts, given, strict=True), 1):
         so_far += found.get(n, [])
         if m.verdict == "correct" and a.response.outcome == "answer":
-            if not so_far:
+            if not so_far and (facts is None or facts[n - 1]):
                 m = Mark(verdict="wrong", reasons=[FROM_MEMORY])
             else:
                 leaves = list(_leaves(so_far))

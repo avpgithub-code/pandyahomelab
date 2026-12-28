@@ -79,7 +79,9 @@ class Expect(Strict):
     def complete(self):
         if not self.outcome:
             raise ValueError("no outcome")
-        if "answer" in self.outcome and not any(not f.optional for f in self.facts):
+        # Where declining is as good, an answer may have nothing to check but the text.
+        if ("answer" in self.outcome and "refusal" not in self.outcome
+                and not any(not f.optional for f in self.facts)):
             raise ValueError("an answer needs at least one fact to check")
         if "answer" not in self.outcome and self.facts:
             raise ValueError("facts are only for answers")

@@ -228,8 +228,9 @@ def report(cases: list[Case], folder: Path, out: Path) -> str:
         attempts = [Attempt.model_validate(t["attempt"]) for t in saved[c.id]["turns"]]
         turn_marks = marks(c, golds[c.id], attempts)
         if saved[c.id]["trace"] in found:
+            facts = [any(not f.optional for f in t.expect.facts) for t in c.turns]
             turn_marks, unseen[c.id] = sources.check(attempts, turn_marks,
-                                                     found[saved[c.id]["trace"]])
+                                                     found[saved[c.id]["trace"]], facts)
         else:
             untraced.append(c.id)
         given[c.id] = mark_case(turn_marks)

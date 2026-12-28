@@ -95,7 +95,7 @@ def same_number(stated: Decimal, want: Value) -> bool:
 def _tiny(stated: str, want: Value) -> bool:
     """The predictor gives a chance under 0.1% as '<0.1'."""
     return 0 < want.value < 0.1 and bool(
-        re.search(r"(?:<|less than|under|below)\s*0\.1(?!\d)", stated, re.I))
+        re.search(r"(?:<|less than|under|below)\s*(?:a )?0\.1(?!\d)", stated, re.I))
 
 
 def same_name(stated: str, full: str) -> bool:

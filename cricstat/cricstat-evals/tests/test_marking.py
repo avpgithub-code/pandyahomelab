@@ -130,6 +130,8 @@ def test_the_text_must_say_the_same():
     assert not ok([v("India", "team")], ["India"], text="The Indians did.")
     assert ok([v("India", "team")], ["India"], text="India's men won.")
     assert ok([v(0.04)], ["<0.1"], text="It is less than 0.1%.")
+    assert ok([v(0.04)], ["<0.1"], text="It is less than a 0.1% chance.")
+    assert not ok([v(0.4)], ["<0.1"], text="It is less than a 0.1% chance.")
     assert ok([v("2023-11-19", "date")], ["2023-11-19"], text="On 19 November 2023.")
 
 
