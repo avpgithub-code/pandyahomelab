@@ -81,7 +81,8 @@ the 172 single questions that have an answer.
 
 **Read the gap with care.**
 - **One query is a tight limit.** Typed tools could make up to 12 model requests in a turn. 28 of the 42 misses were
-  refusals. We did not test SQL with retries, so we can't say how much of the gap they would close.
+  refusals. The model tried a second query, and was turned down, in 25 of the 42 misses and in 25 of the 130 right
+  answers. We did not test SQL with retries, so we can't say how much of the gap they would close.
 - **Three misses come from the setup.** With typed tools, code adds a "Did you mean ...?" line when a name could be
   several players. The baseline has no such step, and its instructions say not to write the line. These three questions
   require it, and nothing else was marked wrong in them.
