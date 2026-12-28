@@ -384,7 +384,7 @@ topic = "players"
 format = "T20I"
 gender = "female"
 difficulty = "easy"
-note = "The match data calls her AC Jayangani. resolve_player finds her by Atapattu or Athapaththu, not Chamari Athapaththu (PHL-40)."
+note = "The match data calls her AC Jayangani. resolve_player finds her as Chamari Atapattu or Chamari Athapaththu; the surname alone means Marvan (PHL-41)."
 ask = "How many hundreds has Chamari Atapattu scored in T20Is?"
 [[case.expect.facts]]
 label = "hundreds"

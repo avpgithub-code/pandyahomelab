@@ -226,3 +226,62 @@ def test_a_club_with_both_sides_defaults_to_men_and_women_can_still_be_asked_for
     r = call(search(teams=teams), "resolve_team", name="Trent Rockets")
     assert r.status == "ok" and r.data["team"]["slug"] == "trent-rockets-men"
     assert r.data["alternatives"][0]["slug"] == "trent-rockets-women" and r.data["note"]
+
+
+# ── A surname that means one player (PHL-41), with names and figures from the real data ──
+MARVAN = ("8a686d30", "Marvan Atapattu", "male", "Sri Lanka", 80)
+CHAMARI = ("ac56b5a7", "AC Jayangani", "female", "Sri Lanka", 391)
+ROMANIAN = ("00000001", "R Athapaththu", "male", "Romania", 7)
+STORED = {MARVAN: ("Marvan Atapattu", "MS Atapattu"),
+          CHAMARI: ("Chamari Atapattu", "C Athapaththu", "AC Jayangani"),
+          ROMANIAN: ("R Athapaththu",)}
+
+
+def atapattus():
+    """A search that, like the real one, finds only the spellings the data holds."""
+    def reply(request):
+        q, gender = request.url.params["q"].lower(), request.url.params.get("gender")
+        rows = [{"player_id": i, "name": n, "full_name": n, "gender": g, "main_team": t,
+                 "matches": c, "match": "word starts with", "years": "2002–2026"}
+                for i, n, g, t, c in STORED
+                if gender in (None, g) and any(
+                    all(any(h.startswith(w) for h in s.lower().split()) for w in q.split())
+                    for s in STORED[(i, n, g, t, c)])]
+        return httpx.Response(200, json={"meta": {"build_id": 1},
+                                         "data": {"players": rows, "teams": []}})
+    return ApiClient(http=httpx.Client(transport=httpx.MockTransport(reply),
+                                       base_url="http://api"))
+
+
+@pytest.mark.parametrize("args", [
+    {"name": "Atapattu"}, {"name": "Athapaththu"}, {"name": " athapaththu "},
+    {"name": "Athapaththu", "gender": "male"}, {"name": "Atapattu", "team": "Sri Lanka"}])
+def test_the_surname_alone_means_marvan_and_offers_chamari(args):
+    from cricstat_tools.resolvers import did_you_mean
+    r = call(atapattus(), "resolve_player", **args)
+    assert r.status == "ok" and r.data["player"]["player_id"] == MARVAN[0]
+    assert did_you_mean(r.data) == "Did you mean Chamari Athapaththu (Sri Lanka)?"
+    assert "partial" in r.data["note"] and "80 matches" in r.data["note"]
+    assert "famous older player" not in r.data["note"]
+
+
+@pytest.mark.parametrize("name", ["Marvan Atapattu", "Marvan Athapaththu"])
+def test_marvan_by_either_spelling(name):
+    r = call(atapattus(), "resolve_player", name=name)
+    assert r.status == "ok" and r.data["player"]["player_id"] == MARVAN[0]
+    assert r.data["alternatives"] == [] and "partial" in r.data["note"]
+
+
+@pytest.mark.parametrize("args", [
+    {"name": "Chamari Atapattu"}, {"name": "Chamari Athapaththu"},
+    {"name": "Athapaththu", "gender": "female"}, {"name": "Atapattu", "gender": "female"}])
+def test_chamari_with_no_mention_of_marvan(args):
+    r = call(atapattus(), "resolve_player", **args)
+    assert r.status == "ok" and r.data["player"]["player_id"] == CHAMARI[0]
+    assert r.data["alternatives"] == [] and "Marvan" not in r.data["note"]
+
+
+def test_the_surname_with_another_team_is_that_teams_player():
+    r = call(atapattus(), "resolve_player", name="Athapaththu", team="Romania")
+    assert r.status == "ok" and r.data["player"]["player_id"] == ROMANIAN[0]
+    assert r.data["alternatives"] == []

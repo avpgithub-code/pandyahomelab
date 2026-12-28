@@ -7,6 +7,7 @@ from typing_extensions import Annotated, Literal
 
 from cricstat_tools.client import ApiClient
 from cricstat_tools.legends import DATA_STARTS, gone, is_short_name, legend_for
+from cricstat_tools.namesakes import NAMESAKES, Namesakes, searched_as
 from cricstat_tools.registry import Args, Tool
 from cricstat_tools.result import ToolError, ToolResult, fit
 
@@ -67,6 +68,12 @@ OTHER_NAME = ("%r matches a name the data holds for this player, who is listed a
               "same person: answer for them, using the name the visitor used.")
 
 
+SURNAME_MEANS = ("The surname alone was read as %s: answer for that player. The reply gets a "
+                 "'Did you mean %s?' line added, so don't ask it yourself.")
+PARTIAL = ("The record of %s here is partial: the data starts in %s and holds %d matches. Say so "
+           "in the answer.")
+
+
 def _words(name: str) -> List[str]:
     return re.findall(r"[^\W_]+", name.lower())
 
@@ -108,6 +115,17 @@ def _resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     return _candidates(pool, meta)
 
 
+def _offer_namesake(client: ApiClient, r: ToolResult, n: Namesakes) -> None:
+    """Put the namesake first among the alternatives, so 'Did you mean ...?' offers that one."""
+    other = _resolve_player(client, ResolvePlayerArgs(name=n.other))
+    if other.status != "ok":
+        return
+    player = dict(other.data["player"], name=n.other_shown)
+    rest = [a for a in r.data["alternatives"] if a["player_id"] != player["player_id"]]
+    r.data["alternatives"] = [player] + rest[:2]
+    r.data["note"] = SURNAME_MEANS % (n.meant, n.other_shown)
+
+
 OFFER_SHARE = 0.25     # a runner-up with under a quarter of the matches isn't offered
 
 
@@ -129,7 +147,10 @@ def _add_note(r: ToolResult, note: str) -> ToolResult:
 
 
 def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
-    r = _resolve_player(client, args)
+    searched, namesakes = searched_as(args.name, args.gender, args.team)
+    r = _resolve_player(client, args.model_copy(update={"name": searched}))
+    if namesakes and r.status == "ok":
+        _offer_namesake(client, r, namesakes)
     legend = legend_for(args.name)
     if legend and is_short_name(args.name):
         # A surname alone means the old player, so a namesake is never handed over in his place.
@@ -143,7 +164,9 @@ def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     # 'ok' is only ever an exact or start-of-word match, never a guess from the middle of a word.
     if r.status == "ok" and not _shows(r.data["player"]["name"], args.name):
         _add_note(r, OTHER_NAME % (args.name, r.data["player"]["name"]))
-    if r.status == "ok" and r.data["player"]["matches"] < CLEAR_MATCHES:
+    if r.status == "ok" and any(r.data["player"]["name"] == n.meant for n in NAMESAKES):
+        _add_note(r, PARTIAL % (r.data["player"]["name"], DATA_STARTS, r.data["player"]["matches"]))
+    elif r.status == "ok" and r.data["player"]["matches"] < CLEAR_MATCHES:
         _add_note(r, "Only %d matches in the data, which starts in %s. If the visitor meant a "
                      "famous older player, say that player is not in the data and who you "
                      "found instead." % (r.data["player"]["matches"], DATA_STARTS))
