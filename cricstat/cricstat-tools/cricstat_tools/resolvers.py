@@ -1,4 +1,5 @@
 """Names → ids. The only tools that accept a name (F5 §6.1)."""
+import re
 from typing import List, Optional
 
 from pydantic import Field
@@ -57,6 +58,23 @@ def _found(key: str, rows: List[dict], chosen: dict, meta: dict,
 
 CHOSEN = ("Several players fit this name and the most-played was chosen. Answer for him or her. "
           "The reply gets a 'Did you mean <the next one>?' line added, so don't ask it yourself.")
+
+
+# The search matches every name the data holds for a player, but only one is shown. Without this a
+# model can get the right player and think it is someone else (PHL-40: 'Chamari Atapattu' came
+# back as 'AC Jayangani').
+OTHER_NAME = ("%r matches a name the data holds for this player, who is listed as %r. It is the "
+              "same person: answer for them, using the name the visitor used.")
+
+
+def _words(name: str) -> List[str]:
+    return re.findall(r"[^\W_]+", name.lower())
+
+
+def _shows(shown: str, searched: str) -> bool:
+    """Whether every word searched for starts a word of the name shown."""
+    have = _words(shown)
+    return all(any(h.startswith(w) for h in have) for w in _words(searched))
 
 
 def _resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
@@ -122,6 +140,9 @@ def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
         r.data = {"reason": gone(*legend)}
     elif legend:
         _add_note(r, "Not to be confused with: " + gone(*legend))
+    # 'ok' is only ever an exact or start-of-word match, never a guess from the middle of a word.
+    if r.status == "ok" and not _shows(r.data["player"]["name"], args.name):
+        _add_note(r, OTHER_NAME % (args.name, r.data["player"]["name"]))
     if r.status == "ok" and r.data["player"]["matches"] < CLEAR_MATCHES:
         _add_note(r, "Only %d matches in the data, which starts in %s. If the visitor meant a "
                      "famous older player, say that player is not in the data and who you "

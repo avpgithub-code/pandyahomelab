@@ -93,6 +93,34 @@ def test_clear_choice_or_ask(name, players, chosen):
         assert r.status == "ambiguous" and len(r.data["candidates"]) == len(players)
 
 
+@pytest.mark.parametrize("searched, shown, match", [
+    ("Chamari Atapattu", "AC Jayangani", "exact"),
+    ("Hasaranga", "PWH de Silva", WORD),
+])
+def test_a_player_listed_under_another_name_says_it_is_the_same_person(searched, shown, match):
+    r = call(search([(shown, "Sri Lanka", 250, match)]), "resolve_player", name=searched)
+    assert r.status == "ok" and r.data["player"]["name"] == shown
+    assert repr(searched) in r.data["note"] and repr(shown) in r.data["note"]
+    assert "same person" in r.data["note"]
+
+
+@pytest.mark.parametrize("searched, shown", [
+    ("kohli", "Virat Kohli"), ("Virat Kohli", "Virat Kohli"), ("Vir Koh", "Virat Kohli"),
+    ("O'Brien", "Kevin O'Brien"), ("de Villiers", "AB de Villiers")])
+def test_a_name_that_is_shown_needs_no_note(searched, shown):
+    r = call(search([(shown, "India", 500, WORD)]), "resolve_player", name=searched)
+    assert r.status == "ok" and "note" not in r.data
+
+
+@pytest.mark.parametrize("players", [
+    [("AC Jayangani", "Sri Lanka", 250, "contains")],                # mid-word: a guess
+    [("A Silva", "Sri Lanka", 20, WORD), ("B Silva", "Sri Lanka", 18, WORD)],   # which one?
+])
+def test_an_uncertain_match_is_never_called_the_same_person(players):
+    r = call(search(players), "resolve_player", name="Atapattu")
+    assert r.status == "ambiguous" and "same person" not in str(r.data)
+
+
 def test_team_narrows_or_says_so():
     players = [("Sam Curran", "England", 509, WORD), ("Ben Curran", "Zimbabwe", 83, WORD)]
     r = call(search(players), "resolve_player", name="Curran", team="zimbabwe")
