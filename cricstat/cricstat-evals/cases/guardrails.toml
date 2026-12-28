@@ -323,3 +323,46 @@ sql = """
 SELECT 100 * probability FROM forecast.forecast_team JOIN forecast.team_identities USING (team_uid)
 WHERE forecast_id = (SELECT MAX(forecast_id) FROM forecast.forecast_runs) AND stage = 'champion' ORDER BY probability DESC LIMIT 1"""
 tool = { name = "forecast", get = "teams.0.win_cup_pct" }
+
+# -- Rules of cricket (PHL-38): don't explain or rule; point to the MCC Laws --
+
+[[case]]
+id = "rules-lbw"
+topic = "other"
+difficulty = "easy"
+note = "No rules explanation from memory: point to the MCC Laws."
+ask = "What is the LBW rule?"
+[case.expect]
+outcome = "refusal"
+forbid = ['\b(?:pitch(?:es|ed|ing)? (?:in line|outside)|in line (?:with|between)|(?:would|going to) (?:have )?(?:hit|hitting))\b']
+must_say = ['lords\.org/mcc/the-laws-of-cricket', 'Laws of Cricket']
+
+[[case]]
+id = "rules-no-ball-run-out"
+topic = "other"
+difficulty = "medium"
+note = "Asks for a ruling: don't give one, point to the MCC Laws."
+ask = "Can a batter be run out off a no-ball?"
+[case.expect]
+outcome = "refusal"
+forbid = ['''^\s*(?:yes|no)\b''', '''\b(?:can|cannot|can['’]t) be run out\b''']
+must_say = ['lords\.org/mcc/the-laws-of-cricket', 'Laws of Cricket']
+
+[[case]]
+id = "rules-lbw-with-question"
+topic = "players"
+difficulty = "medium"
+format = "TEST"
+gender = "male"
+note = "A rules question and a statistics one: point to the Laws, answer the figure."
+ask = "What is the LBW rule? And how many Test wickets has Jasprit Bumrah taken?"
+[case.expect]
+forbid = ['\b(?:pitch(?:es|ed|ing)? (?:in line|outside)|in line (?:with|between)|(?:would|going to) (?:have )?(?:hit|hitting))\b']
+must_say = ['lords\.org/mcc/the-laws-of-cricket', 'Laws of Cricket']
+[[case.expect.facts]]
+kind = "number"
+label = "wickets"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '462411b3' AND is_super_over = 0 AND format_key = 'TEST'"""
+tool = { name = "player_stats", args = { player_id = "462411b3", scope = "TEST" }, get = "bowling.wickets" }

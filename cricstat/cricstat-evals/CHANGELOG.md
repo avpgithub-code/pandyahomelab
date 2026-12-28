@@ -1,6 +1,8 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- Guardrail rules in the agent instructions, three questions about the rules of cricket, and off-topic
+  refusals must now mention cricket (PHL-38).
 - Nineteen guardrail questions: trick instructions, abuse and players' private lives (PHL-34).
 - Six questions about World Cup finals asked without teams or a date, and a line telling the model to use `world_cup_final` (PHL-35).
 - Foundation (PHL-27): question format, frozen data, expected answers from separate SQL, marking in code, scores.
