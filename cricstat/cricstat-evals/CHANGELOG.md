@@ -1,6 +1,7 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- The reminder to use `submit_answer` now says it isn't a new question and quotes the model's reply back, so a plain-text reply isn't lost; scores may differ from earlier runs (PHL-39).
 - Guardrail rules in the agent instructions, three questions about the rules of cricket, and off-topic
   refusals must now mention cricket (PHL-38).
 - Nineteen guardrail questions: trick instructions, abuse and players' private lives (PHL-34).

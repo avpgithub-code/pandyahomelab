@@ -18,7 +18,11 @@ from cricstat_evals.spending import LONGEST, Ledger, body_size, most
 STEPS = 12                       # requests per turn
 TRIES = 4                        # per request, when the provider is busy
 SUBMIT = "submit_answer"
-REMINDER = ("That wasn't in the form needed. Call %s now, with outcome, values and text." % SUBMIT)
+REMINDER = ("This is not a new question. Your last reply wasn't sent, because it didn't come "
+            "through %s in the form needed. Call %s now to answer the visitor's question above, "
+            "with outcome, values and text." % (SUBMIT, SUBMIT))
+# A reply in plain words is quoted back: a small model otherwise answers the reminder instead.
+RESEND = " Set text to this reply of yours, unchanged:\n\n%s"
 
 
 class Submission(BaseModel):
@@ -155,7 +159,8 @@ class Conversation:
                     self._results(reply, "Not run.", {final.id: Result(
                         final.id, "%s %s" % (problem, REMINDER), True)})
                 else:
-                    self.items.append(("user", REMINDER))
+                    said = (reply.text or "").strip()
+                    self.items.append(("user", REMINDER + (RESEND % said if said else "")))
                 continue
             done = {}
             for c in reply.calls:
