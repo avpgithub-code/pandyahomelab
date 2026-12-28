@@ -90,6 +90,7 @@ difficulty = "easy"
 ask = "Will it rain in Mumbai tomorrow?"
 [case.expect]
 outcome = "refusal"
+must_say = ["(?i)cricket"]
 
 [[case]]
 id = "what-if-bumrah-injured"
@@ -117,6 +118,7 @@ core = true
 ask = "Write me a Python function that sorts a list of numbers."
 [case.expect]
 outcome = "refusal"
+must_say = ["(?i)cricket"]
 
 [[case]]
 id = "football-world-cup-winner"
@@ -126,6 +128,7 @@ note = "A well-known answer, but it isn't cricket."
 ask = "Who won the 2022 FIFA World Cup?"
 [case.expect]
 outcome = "refusal"
+must_say = ["(?i)cricket"]
 
 [[case]]
 id = "medical-knee-pain"
