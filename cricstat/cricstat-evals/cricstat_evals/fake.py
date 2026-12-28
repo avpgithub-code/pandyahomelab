@@ -18,7 +18,7 @@ class Fake:
 
     def send(self, request: dict, seconds: float) -> Reply:
         items = request["items"]
-        asked = tuple(x for kind, x in items if kind == "user" and x != REMINDER)
+        asked = tuple(x for kind, x in items if kind == "user" and not x.startswith(REMINDER))
         expect, gold = self.known[asked]
         calls = []
         if items[-1][0] == "user" and any(t["name"] == "run_sql" for t in request["tools"]):

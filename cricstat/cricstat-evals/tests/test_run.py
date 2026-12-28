@@ -9,7 +9,7 @@ from cricstat_evals import providers, runs, sources, toolsets
 from cricstat_evals.__main__ import main
 from cricstat_evals.cases import Case
 from cricstat_evals.fake import Fake
-from cricstat_evals.loop import REMINDER, STEPS, SUBMIT, Conversation, Toolset
+from cricstat_evals.loop import REMINDER, RESEND, STEPS, SUBMIT, Conversation, Toolset
 from cricstat_evals.marking import Attempt, Mark, Response
 from cricstat_evals.providers import ModelError, Prices, Reply, Settings, SettingsError, Usage
 from cricstat_evals.providers import ToolCall as C
@@ -145,6 +145,15 @@ def test_one_reminder_then_it_counts_as_unreadable(tmp_path, first):
     assert t.attempt.status == "ok" and t.reminded
     assert REMINDER in str(script.seen[1][-1])
     assert talk(tmp_path, first)[0].ask("How many?").attempt.status == "unreadable"
+
+
+def test_the_reminder_quotes_a_plain_text_reply_back(tmp_path):
+    c, script, _ = talk(tmp_path, says(text="It is 7."), says(submit()))
+    c.ask("How many?")
+    assert script.seen[1][-1] == ("user", REMINDER + RESEND % "It is 7.")
+    c, script, _ = talk(tmp_path, says(), says(submit()))          # nothing said, nothing to quote
+    c.ask("How many?")
+    assert script.seen[1][-1] == ("user", REMINDER)
 
 
 def test_a_whole_valid_answer_written_as_text_counts_and_is_flagged(tmp_path):
