@@ -12,7 +12,7 @@ python -m cricstat_evals compare <snapshot>      # check the expected answers ag
 python -m cricstat_evals run <snapshot> <results> <name>     # ask a model; see "Running a model"
 python -m cricstat_evals report <snapshot> <results>/<name>  # its scores, cost and time
 ```
-Needs Python 3.12. Set `PYTHONPATH=.:../cricstat-tools`, and install `requirements-dev.txt`.
+Needs Python 3.12. Set `PYTHONPATH=.:../cricstat-agent:../cricstat-tools`, and install `requirements-dev.txt`.
 
 ## Frozen data
 The live databases change every day. A snapshot is a copy of `cricstat.sqlite` and `forecast.sqlite` from the same day,
@@ -93,6 +93,8 @@ Settings choose the model; no code changes (ADR-023).
 | `LLM_MAX_TOKENS`, `LLM_TURN_SECONDS` | Per request 8000, per turn 300. Raise the second for slow local models |
 | `ANTHROPIC_API_KEY`, `HF_TOKEN` | Read from the environment only, never saved or logged |
 
+`--engine graph` asks the questions through the [agent](../cricstat-agent/README.md) instead of the tool loop alone
+(the default, `loop`); `report` then lists any replies the agent withheld.
 `--core`, `--kind`, `--id` and `--limit` choose questions. `--mode` is how the model answers:
 - `tools`: the ten tools plus `run_sql`, at most 12 requests a turn.
 - `sql`: the baseline. It sees every table and writes one query per turn. The query runs read-only on the frozen data,

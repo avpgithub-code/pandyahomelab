@@ -9,17 +9,17 @@ description = "Eval harness for Ask the Analyst: golden questions, frozen data a
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [{name = "Archit Pandya", email = "archit@pandyahomelab.com"}]
-dependencies = ["pydantic>=2.10,<3", "httpx>=0.28,<1"]
+dependencies = ["cricstat-agent", "pydantic>=2.10,<3", "httpx>=0.28,<1"]
 
 [project.optional-dependencies]
-claude = ["anthropic>=2.21,<3"]
+claude = ["cricstat-agent[claude]"]
 
 [tool.setuptools]
 packages = ["cricstat_evals"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "../cricstat-tools"]
+pythonpath = [".", "../cricstat-agent", "../cricstat-tools"]
 
 [tool.ruff]
 target-version = "py312"

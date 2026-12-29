@@ -4,16 +4,17 @@ import sqlite3
 
 import httpx
 import pytest
+from cricstat_agent import providers
+from cricstat_agent.loop import REMINDER, RESEND, STEPS, SUBMIT, Conversation, Toolset
+from cricstat_agent.providers import ModelError, Prices, Reply, Settings, SettingsError, Usage
+from cricstat_agent.providers import ToolCall as C
+from cricstat_agent.spending import CapReached, Ledger, append, most, whole_lines
 
-from cricstat_evals import providers, runs, sources, toolsets
+from cricstat_evals import runs, sources, toolsets
 from cricstat_evals.__main__ import main
 from cricstat_evals.cases import Case
 from cricstat_evals.fake import Fake
-from cricstat_evals.loop import REMINDER, RESEND, STEPS, SUBMIT, Conversation, Toolset
 from cricstat_evals.marking import Attempt, Mark, Response
-from cricstat_evals.providers import ModelError, Prices, Reply, Settings, SettingsError, Usage
-from cricstat_evals.providers import ToolCall as C
-from cricstat_evals.spending import CapReached, Ledger, append, most, whole_lines
 
 PRICES = Prices(input=2, output=10, cache_read=0.1, cache_write=2.5)
 PAID = Settings(provider="fake", model="fake", base_url="", prices=PRICES)
@@ -528,7 +529,7 @@ def test_the_claude_api():
 
 
 def test_did_you_mean_is_added_in_code_once_and_only_to_answers():
-    from cricstat_evals.loop import Submission, Turn, with_follow_up
+    from cricstat_agent.loop import Submission, Turn, with_follow_up
     result = ('{"status":"ok","data":{"player":{"name":"Sam Curran","team":"England",'
               '"matches":509},"alternatives":[{"name":"Tom Curran","team":"England",'
               '"matches":426}]}}')
@@ -541,3 +542,21 @@ def test_did_you_mean_is_added_in_code_once_and_only_to_answers():
     assert again.text == said.text
     ask = Submission(outcome="clarify", values=["a"], text="Which one?")
     assert with_follow_up(turn, ask).text == "Which one?"
+
+
+def test_the_agent_graph_is_scored_like_the_loop(snap, tmp_path):
+    assert go(snap, tmp_path, "plain") == go(snap, tmp_path, "agent", engine="graph") == "finished"
+    plain, agent = (runs.finished(tmp_path / n) for n in ("plain", "agent"))
+    assert {i: r["verdict"] for i, r in agent.items()} == {
+        i: r["verdict"] for i, r in plain.items()}
+    scored = runs.report(CASES, snap, tmp_path / "agent")
+    assert "replies withheld for having no data: none" in scored
+    assert "agent graph" not in runs.report(CASES, snap, tmp_path / "plain")
+    with pytest.raises(runs.RunError, match="different engine"):
+        go(snap, tmp_path, "plain", engine="graph")
+    # A run saved before there was an engine to choose was the loop's.
+    path = tmp_path / "plain" / "run.json"
+    about = json.loads(path.read_text())
+    del about["engine"]
+    path.write_text(json.dumps(about))
+    assert go(snap, tmp_path, "plain") == "finished"

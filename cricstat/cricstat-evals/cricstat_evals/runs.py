@@ -13,18 +13,22 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from cricstat_evals import gold, providers, snapshot, sources, toolsets
+from cricstat_agent import providers
+from cricstat_agent.graph import Agent
+from cricstat_agent.loop import Conversation, Toolset, Turn
+from cricstat_agent.providers import ModelError, Settings, SettingsError
+from cricstat_agent.spending import CapReached, Ledger, append, whole_lines
+
+from cricstat_evals import gold, snapshot, sources, toolsets
 from cricstat_evals.cases import Case
 from cricstat_evals.fake import Fake
 from cricstat_evals.gold import Gold
-from cricstat_evals.loop import Conversation, Toolset, Turn
 from cricstat_evals.marking import Attempt, Mark, mark, mark_case
-from cricstat_evals.providers import ModelError, Settings, SettingsError
 from cricstat_evals.scores import score
-from cricstat_evals.spending import CapReached, Ledger, append, whole_lines
 
 IN_A_ROW = 5                     # faults outside the model before the run gives up
 MODES = ("tools", "sql")
+ENGINES = ("loop", "graph")      # the tool loop alone, or the agent's graph around it
 
 
 class RunError(Exception):
@@ -50,9 +54,11 @@ def _digest(data) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
 
 
-def describe(cases: list[Case], s: Settings, mode: str, tools: Toolset, folder: Path) -> dict:
+def describe(cases: list[Case], s: Settings, mode: str, tools: Toolset, folder: Path,
+             engine: str = "loop") -> dict:
     """Everything that has to stay the same for the results to belong together."""
-    return {"settings": s.model_dump(), "mode": mode, "snapshot": snapshot.manifest(folder)["name"],
+    return {"settings": s.model_dump(), "mode": mode, "engine": engine,
+            "snapshot": snapshot.manifest(folder)["name"],
             "cases": [c.id for c in cases],
             "questions": _digest([[t.ask for t in c.turns] for c in cases]),
             "prompt": _digest([tools.system, tools.schemas])}
@@ -69,7 +75,7 @@ def _opened(folder: Path, about: dict):
             raise RunError("%s is already running" % folder.name) from None
         path = folder / "run.json"
         if path.exists():
-            before = json.loads(path.read_text())
+            before = {"engine": "loop", **json.loads(path.read_text())}     # older runs
             changed = [k for k in about if before.get(k) != about[k]]
             if changed:
                 raise RunError("%s was started with different %s; use a new name" % (
@@ -105,10 +111,13 @@ def marks(case: Case, golds: list[Gold], attempts: list[Attempt]) -> list[Mark]:
 
 
 def run(cases: list[Case], folder: Path, results: Path, name: str, s: Settings, mode: str = "tools",
-        cap: float | None = None, paid: bool = False, provider=None, say=print) -> str:
+        cap: float | None = None, paid: bool = False, provider=None, say=print,
+        engine: str = "loop") -> str:
     """Ask every question not yet answered. Gives back 'finished', or why it stopped."""
     if mode not in MODES:
         raise RunError("mode must be one of: %s" % ", ".join(MODES))
+    if engine not in ENGINES:
+        raise RunError("engine must be one of: %s" % ", ".join(ENGINES))
     if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,79}", name):
         raise RunError("a run's name has only small letters, digits, dots and dashes")
     if s.paid and not (paid and cap and cap > 0):
@@ -126,14 +135,17 @@ def run(cases: list[Case], folder: Path, results: Path, name: str, s: Settings, 
     with snapshot.api(folder) as api:
         tools = toolsets.typed(folder, api) if mode == "tools" else toolsets.text_to_sql(folder)
         out = results / name
-        with _opened(out, describe(cases, s, mode, tools, folder)):
+        agent = Agent(provider, s, tools, ledger) if engine == "graph" else None
+        with _opened(out, describe(cases, s, mode, tools, folder, engine)):
             whole_lines(out / "spans.jsonl")
             done, failed = finished(out), 0
             for n, case in enumerate(cases, 1):
                 if case.id in done:
                     continue
                 try:
-                    turns = ask(case, Conversation(provider, s, tools, ledger))
+                    talk = (agent.conversation() if agent
+                            else Conversation(provider, s, tools, ledger))
+                    turns = ask(case, talk)
                 except CapReached as e:
                     return "stopped at the spending cap: %s" % e
                 except ModelError as e:
@@ -187,7 +199,8 @@ def spans(case: Case, turns: list[Turn], given: list[Mark], trace: str, s: Setti
                      a.status == "ok", session__id=trace, input__value=t.ask,
                      output__value=a.response.model_dump_json() if a.response else a.detail,
                      metadata={"verdict": m.verdict, "reasons": m.reasons, "usd": t.usd,
-                               "status": a.status, "reminded": t.reminded})
+                               "status": a.status, "reminded": t.reminded,
+                               **({"notes": t.notes} if t.notes else {})})
         out.append(turn)
         for x in t.steps:
             base = (trace, turn["context.span_id"], x["started"], x["seconds"])
@@ -264,6 +277,11 @@ def report(cases: list[Case], folder: Path, out: Path) -> str:
     hidden = [i for i, m in given.items() if m.notes]
     lines.append("right by the visible text, hidden values off (counted as right): %s" % (
         "%d: %s" % (len(hidden), ", ".join(hidden)) if hidden else "none"))
+    if about.get("engine") == "graph":
+        held = [i for i, r in saved.items() if any(
+            n.startswith("withheld") for t in r["turns"] for n in t.get("notes", []))]
+        lines.append("agent graph; replies withheld for having no data: %s" % (
+            "%d: %s" % (len(held), ", ".join(held)) if held else "none"))
     lines.append("cost of the saved answers: $%.4f" % sum(r["usd"] for r in saved.values()))
     memory = [i for i, m in given.items()
               if m.reasons and all(r.endswith(sources.FROM_MEMORY) for r in m.reasons)]

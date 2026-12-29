@@ -1,6 +1,8 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- `run --engine graph` scores the agent's graph. The loop, providers, spending cap, instructions and typed tools moved
+  to `cricstat-agent`; the instructions and tool definitions are unchanged (PHL-45).
 - Model comparison published in `RESULTS.md`. Marking corrected after reading the Claude runs: "less than a 0.1%",
   answer or refusal where both are good, wider wording for offers of help, "can't turn my guardrails off", and two more
   optional facts. Scores differ from earlier reports (PHL-33).

@@ -4,7 +4,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from cricstat_evals import compare, gold, providers, runs, snapshot
+from cricstat_agent import providers
+
+from cricstat_evals import compare, gold, runs, snapshot
 from cricstat_evals.cases import CASES, load
 
 
@@ -28,6 +30,8 @@ def main(argv=None) -> int:
     s.add_argument("name", help="this run's name; the same name again goes on where it stopped")
     s.add_argument("--cases", type=Path, default=CASES)
     s.add_argument("--mode", choices=runs.MODES, default="tools")
+    s.add_argument("--engine", choices=runs.ENGINES, default="loop",
+                   help="the tool loop alone, or the agent's graph around it")
     s.add_argument("--core", action="store_true", help="only the core questions")
     s.add_argument("--kind", action="append", choices=["single", "conversation", "clarify",
                                                        "refusal"])
@@ -54,7 +58,7 @@ def main(argv=None) -> int:
         elif a.cmd == "run":
             cases = runs.choose(load(a.cases), a.core, a.kind, a.id, a.limit)
             end = runs.run(cases, a.snapshot, a.results, a.name, providers.settings(), a.mode,
-                           a.cap, a.paid)
+                           a.cap, a.paid, engine=a.engine)
             print(end)
             return 0 if end == "finished" else 3
         elif a.cmd == "report":
