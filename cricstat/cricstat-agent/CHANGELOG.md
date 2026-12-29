@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Added
+- A private service: `POST /v1/ask` and `GET /v1/health`, a free `selftest`, a monthly spending cap, an image and
+  its publish workflow, and a deploy script that rolls back (PHL-48).
 - Traces of each turn sent to Phoenix, if `PHOENIX_URL` is set (PHL-47).
 - Conversation memory: recent questions and replies and an "Interpreted as" line, without tool results, saved to SQLite
   if wanted and deleted after 30 days (PHL-46).

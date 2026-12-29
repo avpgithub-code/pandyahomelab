@@ -1,7 +1,7 @@
 # cricstat-agent
 
 Ask the Analyst (PHL-4): the model, the [typed tools](../cricstat-tools/README.md) and the checks on a reply, run as a
-LangGraph graph. No service yet: that comes with PHL-48. The [evals](../cricstat-evals/README.md) score it.
+LangGraph graph, behind a [private service](#service). The [evals](../cricstat-evals/README.md) score it.
 
 ```
 load memory -> answer -> check -> save memory
@@ -50,6 +50,42 @@ without repeating the question.
 
 Live traces go to the project `cricstat-agent`, which needs a retention policy of 30 days, set in Phoenix. It counts
 from each question, so a trace can stay a little longer than the conversation's memory, which counts from the first one.
+
+## Service
+`cricstat_agent/service.py` puts the agent behind HTTP, for the home server only: it has no login, and
+[compose](../../deployment/cricstat-agent/docker-compose.yml) publishes it on `127.0.0.1:8041`.
+
+| Request | Gives |
+|---|---|
+| `POST /v1/ask` `{"question": "...", "conversation_id": "..."}` | `conversation_id`, `outcome`, `text`, `values`, `interpreted_as`. Leave the ID out to start a conversation. |
+| `GET /v1/health` | 200 when the settings, the statistics API and the database are there. The model isn't called. |
+
+- Only `application/json` is taken, and only under the names `127.0.0.1`, `localhost` and `cricstat-agent`, so that a
+  web page opened elsewhere can't use it through a forwarded port.
+- A question is at most 500 characters. A conversation takes one at a time (409), the service two at a time (503).
+- Spending is capped for each calendar month (UTC), $5 unless `AGENT_MONTHLY_CAP_USD` says otherwise, on top of the
+  Console workspace's own limit. The record and the conversations are in the `/data` volume.
+- Questions are not logged.
+- Anything on the home server, including other containers on the cricstat network, can ask questions. Visitor limits
+  and a public address are PHL-5.
+
+`python -m cricstat_agent.service selftest` checks the data, a typed tool, a SQL query, the conversation file and that
+the key can use the model. It asks no question, so it costs nothing. It can't tell whether the account has credit.
+
+## Deploying
+CI publishes the image after approval ([workflow](../../.github/workflows/cricstat-agent-publish.yml)). On the NAS,
+[cd-pull.sh](../../deployment/cricstat-agent/cd-pull.sh) pulls it, runs `selftest` on it, starts it and puts the
+previous image back if it isn't healthy. It is run by hand; there is no scheduled task yet.
+
+The key goes in `/volume1/llm/agent/agent.env` (mode 600). Another model can be set there with `LLM_MODEL`, together
+with its four `LLM_PRICE_*` values ([settings](../cricstat-evals/README.md#running-a-model)).
+
+To see the rollback work, deploy an image that passes `selftest` but stops as soon as it starts:
+```
+printf 'FROM cricstat-agent:latest\nCMD ["selftest"]\n' | sudo docker build -t cricstat-agent:broken -
+sudo env AGENT_IMAGE=cricstat-agent:broken sh cd-pull.sh
+```
+It should say `rolled back: restored ...` and leave the service healthy.
 
 ## Tests
 Needs Python 3.12.

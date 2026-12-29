@@ -80,7 +80,8 @@ class Agent:
             self.saved.delete_thread(thread)
         conn = getattr(self.saved, "conn", None)
         if old and conn:                                 # or they stay in SQLite's side file
-            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            with self.saved.lock:                        # another question may be saving
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         self._forgot = self.today()
         return len(old)
 
