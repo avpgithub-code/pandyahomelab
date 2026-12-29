@@ -19,7 +19,10 @@ class Fake:
 
     def send(self, request: dict, seconds: float) -> Reply:
         items = request["items"]
-        asked = tuple(x for kind, x in items if kind == "user" and not x.startswith(REMINDER))
+        # The agent's memory gives earlier questions in its note, not as turns.
+        asked = tuple(line[3:] for kind, x in items if kind == "context"
+                      for line in x.splitlines() if line.startswith("Q: "))
+        asked += tuple(x for kind, x in items if kind == "user" and not x.startswith(REMINDER))
         expect, gold = self.known[asked]
         calls = []
         if items[-1][0] == "user" and any(t["name"] == "run_sql" for t in request["tools"]):

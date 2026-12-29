@@ -2,7 +2,10 @@
 API's form and gives back one Reply.
 
 A conversation is a list of items, only ever added to:
-  ("user", text) · ("assistant", what the provider sent, unchanged) · ("tools", [Result, ...])"""
+  ("user", text) · ("assistant", what the provider sent, unchanged) · ("tools", [Result, ...])
+
+A conversation taken up again from memory also has:
+  ("context", text): what goes before the next question"""
 import ipaddress
 import json
 import os
@@ -180,12 +183,18 @@ class OpenAIStyle:
 
     def request(self, system: str, tools: list[dict], items: list[tuple]) -> dict:
         messages = [{"role": "system", "content": system}]
+        before = ""
         for kind, x in items:
             if kind == "tools":
                 messages += [{"role": "tool", "tool_call_id": r.id, "content": r.content}
                              for r in x]
+            elif kind == "context":
+                before = x + "\n\n"
+            elif kind == "user":
+                messages.append({"role": "user", "content": before + x})
+                before = ""
             else:
-                messages.append({"role": "user", "content": x} if kind == "user" else x)
+                messages.append(x)
         return {"model": self.s.model, "messages": messages, "max_tokens": self.s.max_tokens,
                 "tools": [{"type": "function", "function": {
                     "name": t["name"], "description": t["description"],
@@ -253,7 +262,7 @@ class Claude:
             if kind == "assistant":
                 messages.append({"role": "assistant", "content": x})
                 continue
-            blocks = [{"type": "text", "text": x}] if kind == "user" else [
+            blocks = [{"type": "text", "text": x}] if kind in ("user", "context") else [
                 {"type": "tool_result", "tool_use_id": r.id, "content": r.content,
                  "is_error": r.error} for r in x]
             if messages and messages[-1]["role"] == "user":

@@ -22,8 +22,6 @@ REMINDER = ("This is not a new question. Your last reply wasn't sent, because it
             "with outcome, values and text." % (SUBMIT, SUBMIT))
 # A reply in plain words is quoted back: a small model otherwise answers the reminder instead.
 RESEND = " Set text to this reply of yours, unchanged:\n\n%s"
-
-
 class Submission(BaseModel):
     outcome: Outcome = Field(description="answer: you give the figures. clarify: the question "
                              "could mean more than one player or team, so you ask which. refusal: "
@@ -88,6 +86,7 @@ class Turn(BaseModel):
     usd: float = 0.0             # the most it could have been, where the provider didn't say
     reminded: bool = False
     notes: list[str] = []          # what the agent's checks found
+    about: str = ""              # "Interpreted as", from the agent's memory
     model: str = ""              # as the provider names it
     steps: list[dict[str, Any]] = []
 
@@ -98,13 +97,19 @@ def now() -> str:
 
 class Conversation:
     def __init__(self, provider, settings: Settings, tools: Toolset, ledger: Ledger,
-                 clock=time.monotonic, sleep=time.sleep):
+                 clock=time.monotonic, sleep=time.sleep, context: str = ""):
+        """`context`: what came before, when a conversation is taken up again. It goes before the
+        first question."""
         self.provider, self.s, self.tools, self.ledger = provider, settings, tools, ledger
         self.clock, self.sleep = clock, sleep
         self.items: list[tuple] = []
+        self.context = context
 
     def ask(self, question: str) -> Turn:
         """CapReached and a fatal ModelError go through: they stop the run."""
+        if self.context:
+            self.items.append(("context", self.context))
+            self.context = ""
         self.items.append(("user", question))
         self.tools.new_turn()
         began = self.clock()
