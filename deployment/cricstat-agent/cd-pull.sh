@@ -39,7 +39,7 @@ wait_healthy() {
 }
 
 smoke() {  # $1 = image: in a container of its own, with the live data and settings. Asks no question.
-  out=$($DOCKER run --rm -u 1026:100 --read-only --tmpfs /tmp --tmpfs /data:mode=1777 \
+  out=$($DOCKER run --rm -u 1026:100 --read-only --tmpfs /tmp --tmpfs /data:mode=1777,uid=1026,gid=100 \
       --cap-drop ALL --security-opt no-new-privileges --memory 768m --network "$NETWORK" \
       --env-file "$AGENT_ENV_FILE" -v "$DATA_DB:/cricstat/data/db:ro" "$1" selftest 2>&1) && return 0
   echo "$out" | tail -8 | sed 's/^/  selftest: /' | tee -a "$LOG"

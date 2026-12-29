@@ -26,6 +26,7 @@ elif a[0] == "pull":
 elif a[0] == "tag":
     s["tags"][a[2]] = s["tags"][a[1]]
 elif a[0] == "run":
+    s["run"] = a
     image = s["tags"][a[-2]]
     if image == "bad-test":
         print("error: run_sql failed")
@@ -77,6 +78,14 @@ def test_a_good_image_is_deployed_and_the_old_one_kept(nas):
     done, s = nas("v2")
     assert done.returncode == 0, done.stdout
     assert s["running"] == "v2" and s["tags"]["cricstat-agent:previous"] == "v1"
+
+
+def test_selftest_gets_a_data_folder_its_user_owns(nas):
+    _, s = nas("v2")                 # the NAS's Docker otherwise gives the tmpfs to root, mode 700
+    args = s["run"]
+    uid, gid = args[args.index("-u") + 1].split(":")
+    data = next(a for a in args if a.startswith("/data:"))
+    assert "uid=%s,gid=%s" % (uid, gid) in data
 
 
 def test_an_image_that_fails_selftest_never_goes_live(nas):
