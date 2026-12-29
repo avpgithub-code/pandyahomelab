@@ -2,10 +2,11 @@
 call noted for each fact, then submits the expected answer. LLM_PROVIDER=fake."""
 import json
 
+from cricstat_agent.loop import REMINDER, SUBMIT
+from cricstat_agent.providers import Reply, ToolCall, Usage
+
 from cricstat_evals.cases import Case
 from cricstat_evals.gold import Gold
-from cricstat_evals.loop import REMINDER, SUBMIT
-from cricstat_evals.providers import Reply, ToolCall, Usage
 
 
 class Fake:

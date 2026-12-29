@@ -6,8 +6,9 @@ import json
 import re
 from pathlib import Path
 
+from cricstat_agent.spending import whole_lines
+
 from cricstat_evals.marking import Attempt, Mark, Value, day, matches, number, words
-from cricstat_evals.spending import whole_lines
 
 FROM_MEMORY = "right, but not from cricstat"
 

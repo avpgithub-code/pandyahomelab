@@ -10,7 +10,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-from cricstat_evals.providers import Prices, Usage
+from cricstat_agent.providers import Prices, Usage
 
 # Providers add their own text around the tools. Tokens are never shorter than a byte, so the size
 # of the request in bytes is a safe upper limit for the rest.

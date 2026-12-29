@@ -4,16 +4,17 @@ import sqlite3
 
 import httpx
 import pytest
+from cricstat_agent import providers
+from cricstat_agent.loop import REMINDER, RESEND, STEPS, SUBMIT, Conversation, Toolset
+from cricstat_agent.providers import ModelError, Prices, Reply, Settings, SettingsError, Usage
+from cricstat_agent.providers import ToolCall as C
+from cricstat_agent.spending import CapReached, Ledger, append, most, whole_lines
 
-from cricstat_evals import providers, runs, sources, toolsets
+from cricstat_evals import runs, sources, toolsets
 from cricstat_evals.__main__ import main
 from cricstat_evals.cases import Case
 from cricstat_evals.fake import Fake
-from cricstat_evals.loop import REMINDER, RESEND, STEPS, SUBMIT, Conversation, Toolset
 from cricstat_evals.marking import Attempt, Mark, Response
-from cricstat_evals.providers import ModelError, Prices, Reply, Settings, SettingsError, Usage
-from cricstat_evals.providers import ToolCall as C
-from cricstat_evals.spending import CapReached, Ledger, append, most, whole_lines
 
 PRICES = Prices(input=2, output=10, cache_read=0.1, cache_write=2.5)
 PAID = Settings(provider="fake", model="fake", base_url="", prices=PRICES)
@@ -528,7 +529,7 @@ def test_the_claude_api():
 
 
 def test_did_you_mean_is_added_in_code_once_and_only_to_answers():
-    from cricstat_evals.loop import Submission, Turn, with_follow_up
+    from cricstat_agent.loop import Submission, Turn, with_follow_up
     result = ('{"status":"ok","data":{"player":{"name":"Sam Curran","team":"England",'
               '"matches":509},"alternatives":[{"name":"Tom Curran","team":"England",'
               '"matches":426}]}}')

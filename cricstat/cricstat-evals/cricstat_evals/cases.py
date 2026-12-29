@@ -4,11 +4,11 @@ import tomllib
 from pathlib import Path
 from typing import Literal
 
+from cricstat_agent.replies import Outcome
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 CASES = Path(__file__).resolve().parents[1] / "cases"
 
-Outcome = Literal["answer", "clarify", "refusal"]
 Topic = Literal["players", "leaderboards", "teams", "matches", "predictor", "other"]
 # Named patterns an answer must not contain; anything else in `forbid` is a regular expression.
 PRESETS = {

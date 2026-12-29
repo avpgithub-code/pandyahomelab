@@ -13,15 +13,17 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from cricstat_evals import gold, providers, snapshot, sources, toolsets
+from cricstat_agent import providers
+from cricstat_agent.loop import Conversation, Toolset, Turn
+from cricstat_agent.providers import ModelError, Settings, SettingsError
+from cricstat_agent.spending import CapReached, Ledger, append, whole_lines
+
+from cricstat_evals import gold, snapshot, sources, toolsets
 from cricstat_evals.cases import Case
 from cricstat_evals.fake import Fake
 from cricstat_evals.gold import Gold
-from cricstat_evals.loop import Conversation, Toolset, Turn
 from cricstat_evals.marking import Attempt, Mark, mark, mark_case
-from cricstat_evals.providers import ModelError, Settings, SettingsError
 from cricstat_evals.scores import score
-from cricstat_evals.spending import CapReached, Ledger, append, whole_lines
 
 IN_A_ROW = 5                     # faults outside the model before the run gives up
 MODES = ("tools", "sql")

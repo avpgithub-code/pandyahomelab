@@ -12,7 +12,7 @@ python -m cricstat_evals compare <snapshot>      # check the expected answers ag
 python -m cricstat_evals run <snapshot> <results> <name>     # ask a model; see "Running a model"
 python -m cricstat_evals report <snapshot> <results>/<name>  # its scores, cost and time
 ```
-Needs Python 3.12. Set `PYTHONPATH=.:../cricstat-tools`, and install `requirements-dev.txt`.
+Needs Python 3.12. Set `PYTHONPATH=.:../cricstat-agent:../cricstat-tools`, and install `requirements-dev.txt`.
 
 ## Frozen data
 The live databases change every day. A snapshot is a copy of `cricstat.sqlite` and `forecast.sqlite` from the same day,

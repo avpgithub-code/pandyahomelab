@@ -4,7 +4,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from cricstat_evals import compare, gold, providers, runs, snapshot
+from cricstat_agent import providers
+
+from cricstat_evals import compare, gold, runs, snapshot
 from cricstat_evals.cases import CASES, load
 
 

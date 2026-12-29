@@ -1,5 +1,4 @@
-"""One question: the model calls tools until it submits an answer. No agent framework; the LangGraph
-agent (PHL-4) is measured against this."""
+"""One question: the model calls tools until it submits an answer. No agent framework here."""
 import json
 import re
 import time
@@ -10,10 +9,9 @@ from typing import Any, NamedTuple
 from cricstat_tools.resolvers import did_you_mean
 from pydantic import BaseModel, Field, ValidationError
 
-from cricstat_evals.cases import Outcome
-from cricstat_evals.marking import Attempt, Response
-from cricstat_evals.providers import ModelError, Reply, Result, Settings, Usage
-from cricstat_evals.spending import LONGEST, Ledger, body_size, most
+from cricstat_agent.providers import ModelError, Reply, Result, Settings, Usage
+from cricstat_agent.replies import Attempt, Outcome, Response
+from cricstat_agent.spending import LONGEST, Ledger, body_size, most
 
 STEPS = 12                       # requests per turn
 TRIES = 4                        # per request, when the provider is busy
