@@ -10,3 +10,7 @@
 - A LangGraph graph around the tool loop: load memory, answer, check, save (PHL-45).
 - A reply that states figures no tool gave is withheld.
 - The tool loop, providers, spending cap, instructions and typed tools, moved here from cricstat-evals.
+
+### Fixed
+- The deploy script's `selftest` failed on the NAS with "unable to open database file": its temporary `/data`
+  belonged to root. It now belongs to the user the service runs as (PHL-48).
