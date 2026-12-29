@@ -1,9 +1,10 @@
-"""python -m cricstat_evals snapshot|verify|check|compare|run|report"""
+"""python -m cricstat_evals snapshot|verify|check|compare|run|report|traces"""
 import argparse
 import sys
 from collections import Counter
 from pathlib import Path
 
+import httpx
 from cricstat_agent import providers
 
 from cricstat_evals import compare, gold, runs, snapshot
@@ -43,6 +44,10 @@ def main(argv=None) -> int:
     s.add_argument("snapshot", type=Path)
     s.add_argument("run", type=Path, help="the run's folder")
     s.add_argument("--cases", type=Path, default=CASES)
+    s = sub.add_parser("traces", help="load every run's saved traces into Phoenix")
+    s.add_argument("results", type=Path, help="the folder for all runs")
+    s.add_argument("--url", default="http://127.0.0.1:8042")
+    s.add_argument("--project", default="cricstat-evals")
     a = p.parse_args(argv)
     try:
         if a.cmd == "snapshot":
@@ -61,6 +66,8 @@ def main(argv=None) -> int:
                            a.cap, a.paid, engine=a.engine)
             print(end)
             return 0 if end == "finished" else 3
+        elif a.cmd == "traces":
+            runs.load_traces(a.results, a.url, a.project)
         elif a.cmd == "report":
             print(runs.report(load(a.cases), a.snapshot, a.run))
         else:
@@ -73,7 +80,8 @@ def main(argv=None) -> int:
                         "%s%s = %s" % (v.label, " (optional)" if v.optional else "", v.value)
                         for v in g.values + g.options) or "-"))
             print("%d cases: %s" % (len(cases), dict(Counter(c.kind for c in cases))))
-    except (snapshot.SnapshotError, gold.GoldError, runs.RunError, ValueError, OSError) as e:
+    except (snapshot.SnapshotError, gold.GoldError, runs.RunError, ValueError, OSError,
+            httpx.HTTPError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 1
     return 0

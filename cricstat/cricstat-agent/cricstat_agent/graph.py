@@ -33,8 +33,10 @@ class State(TypedDict, total=False):
 
 class Agent:
     def __init__(self, provider, settings: Settings, tools: Toolset, ledger: Ledger,
-                 clock=time.monotonic, sleep=time.sleep, checkpointer=None, today=time.time):
-        self.tools, self.today = tools, today
+                 clock=time.monotonic, sleep=time.sleep, checkpointer=None, today=time.time,
+                 trace=None):
+        """`trace`: called with the conversation's id and each turn, as tracing.Phoenix is."""
+        self.tools, self.today, self.trace = tools, today, trace
         self._loop = (provider, settings, tools, ledger, clock, sleep)
         self.saved = checkpointer or memory.saver()
         g = StateGraph(State)
@@ -58,7 +60,10 @@ class Agent:
         # LangGraph brings LangSmith along. It isn't used, whatever the environment says.
         with tracing_context(enabled=False):
             # "exit": one checkpoint for each turn, none between the steps.
-            return self.graph.invoke({"question": question}, config, durability="exit")["turn"]
+            turn = self.graph.invoke({"question": question}, config, durability="exit")["turn"]
+        if self.trace:
+            self.trace(thread, turn)
+        return turn
 
     def conversation(self) -> "Thread":
         return Thread(self, uuid.uuid4().hex)

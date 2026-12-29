@@ -560,3 +560,26 @@ def test_the_agent_graph_is_scored_like_the_loop(snap, tmp_path):
     del about["engine"]
     path.write_text(json.dumps(about))
     assert go(snap, tmp_path, "plain") == "finished"
+
+
+def test_saved_traces_load_into_phoenix_once(snap, tmp_path):
+    go(snap, tmp_path, "r1")
+    stored = {}
+
+    def phoenix(request):
+        data = json.loads(request.content)["data"]
+        have = [s["context"] for s in data if s["context"]["span_id"] in stored]
+        if have:
+            return httpx.Response(400, json={"detail": json.dumps({"duplicate_spans": have})})
+        stored.update({s["context"]["span_id"]: s for s in data})
+        return httpx.Response(202, json={})
+
+    said = []
+    for _ in range(2):
+        runs.load_traces(tmp_path, "http://p", say=said.append,
+                         transport=httpx.MockTransport(phoenix))
+    saved = whole_lines(tmp_path / "r1" / "spans.jsonl")
+    assert len(stored) == len(saved) and said[0].endswith("%d new" % len(saved))
+    assert said[1].endswith(" 0 new")
+    marked = [s for s in stored.values() if "metadata" in s["attributes"]]
+    assert marked and all(s["attributes"]["metadata"]["run"] == "r1" for s in marked)

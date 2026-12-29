@@ -1,0 +1,43 @@
+# The "Ask the Analyst" stack (PHL-4). Phoenix keeps the agent's traces; the agent joins it in PHL-48.
+# Its own file, so that the live cricstat stack is never touched. That stack must be up first: it
+# makes the network.
+# Usage (from this folder):
+#   sudo docker compose up -d
+# Phoenix has no login and listens on the NAS only: http://127.0.0.1:8042
+# Live traces hold visitors' questions: give the project "cricstat-agent" a 30-day retention policy
+# (Settings -> Usage & Retention: a policy that runs daily; reload the page to pick it).
+# "cricstat-evals" keeps the default, which is no limit.
+
+services:
+  cricstat-phoenix:
+    image: arizephoenix/phoenix:version-23.4.0      # the version tried on this NAS (PHL-44)
+    container_name: cricstat-phoenix
+    environment:
+      PHOENIX_WORKING_DIR: /data                    # its SQLite database
+      PHOENIX_ENABLE_AUTH: "false"                  # loopback and cricstat-network only
+      PHOENIX_ALLOW_EXTERNAL_RESOURCES: "false"
+      PHOENIX_TELEMETRY_ENABLED: "false"
+    volumes:
+      - phoenix-data:/data
+    ports:
+      - "127.0.0.1:8042:6006"
+    networks:
+      cricstat-network:
+        ipv4_address: 172.25.0.12
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g                                   # 564 MiB when idle
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  phoenix-data:
+
+networks:
+  cricstat-network:
+    external: true
+    name: cricstat_cricstat-network                 # made by deployment/cricstat
