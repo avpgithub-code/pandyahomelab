@@ -164,7 +164,10 @@ def test_selftest_uses_the_tools_and_asks_nothing(make):
 
 def test_the_files_are_for_the_service_only(tmp_path):
     """As a program of its own, as the container runs it."""
-    env = {**os.environ, "LLM_PROVIDER": "lmstudio", "LLM_MODEL": "m", "PHOENIX_URL": "",
+    # pytest's own path setting doesn't reach another program.
+    paths = os.pathsep.join(str(CRICSTAT / p) for p in ("cricstat-agent", "cricstat-tools"))
+    env = {**os.environ, "PYTHONPATH": paths, "LLM_PROVIDER": "lmstudio", "LLM_MODEL": "m",
+           "PHOENIX_URL": "",
            "AGENT_DATA": str(tmp_path), "CRICSTAT_API_URL": "http://127.0.0.1:9"}
     done = subprocess.run([sys.executable, "-m", "cricstat_agent.service", "selftest"], env=env,
                           capture_output=True, text=True, cwd=CRICSTAT / "cricstat-agent")
