@@ -1,0 +1,144 @@
+"""What is kept of a conversation, and for how long. Plain data only: the questions, the replies the
+visitor saw, who and what they were about ("Interpreted as") and whether any data was found. Tool
+results and the model's own blocks are not kept."""
+import json
+import sqlite3
+
+from langgraph.checkpoint.memory import InMemorySaver
+
+KEEP = 6                             # exchanges
+DAYS = 30                            # from a conversation's first question
+# The model gets earlier exchanges as a note, not as turns of its own: shown its own replies without
+# the look-ups behind them, Haiku told visitors it had made the figures up.
+EARLIER = ("Earlier in this conversation, for context. The replies were given to the visitor and "
+           "their figures came from the data, so don't correct, re-check or mention them unless "
+           "the visitor asks. Look up whatever the new question needs.")
+SCOPED = ("player_stats", "leaderboard", "team_record")
+TEAM_TOOLS = ("team_record", "forecast", "team_rating", "fixtures")
+# Scopes as a visitor reads them. League slugs are cricstat-tools' LEAGUE_SLUGS.
+SCOPES = {"TEST": "Test", "ALL": "all matches", "LEAGUES": "all leagues", "ipl": "IPL",
+          "wpl": "WPL", "bbl": "BBL", "wbbl": "WBBL", "psl": "PSL", "cpl": "CPL", "sa20": "SA20",
+          "mlc": "MLC", "t20-blast": "T20 Blast", "the-hundred-men": "The Hundred (men)",
+          "the-hundred-women": "The Hundred (women)"}
+SIDES = {"male": "men", "female": "women"}
+
+
+def saver(path=None):
+    """Where conversations are saved. Without a path they last as long as the program."""
+    if path is None:
+        return InMemorySaver()
+    from langgraph.checkpoint.sqlite import SqliteSaver
+    conn = sqlite3.connect(str(path), check_same_thread=False)
+    conn.execute("PRAGMA secure_delete=ON")          # deleted rows are overwritten
+    out = SqliteSaver(conn)
+    out.setup()
+    return out
+
+
+def interpreted(before: dict, steps: list[dict]) -> dict:
+    """Who and what the conversation is about, from the arguments of this turn's tool calls. What
+    this turn says nothing about stays as it was."""
+    calls = [(s["name"], s["args"], json.loads(s["result"])) for s in steps
+             if s.get("kind") == "tool" and not s["failed"]]
+    names = {p["id"]: p["name"] for p in before.get("players", [])}
+    teams_known = {t["slug"]: t["name"] for t in before.get("teams", [])}
+    # Every player a tool named, the other choices too: "And Tom?" is often one of them.
+    for name, _, reply in calls:
+        if name != "player_stats":
+            names.update(_players_in(reply.get("data")))
+    looked_up, found, used, teams, formats, sides = [], [], [], [], [], []
+    for name, args, reply in calls:
+        if reply.get("status") != "ok":
+            continue
+        got = reply.get("data") or {}
+        if name == "resolve_player" and "player" in got:
+            looked_up.append(got["player"]["player_id"])
+        if name == "resolve_team" and "team" in got:
+            teams_known[got["team"]["slug"]] = got["team"]["name"]
+            found.append(got["team"]["slug"])
+        if name == "player_stats":
+            used.append(args.get("player_id"))
+            if got.get("name"):                      # the short form, such as TK Curran
+                names.setdefault(args.get("player_id"), got["name"])
+        if name in TEAM_TOOLS:
+            teams += [args[k] for k in ("team", "opponent") if args.get(k)]
+        if name in SCOPED:
+            formats.append(args.get("scope") or (None if name == "team_record" else "ODI"))
+        if name == "world_cup_final":
+            formats.append(got.get("format") or args.get("format"))
+        if name in ("leaderboard", "world_cup_final"):
+            sides.append(SIDES.get(args.get("gender")))
+    out = dict(before)
+    # A look-up counts only where no figures were asked for by id, as with free-form SQL: a
+    # second name is often looked up just to tell namesakes apart.
+    players = _once(used or looked_up)
+    if players:
+        out["players"] = [{"id": i, "name": names.get(i, i)} for i in players]
+    slugs = _once(teams or ([] if players else found))
+    if slugs:
+        out["teams"] = [{"slug": t, "name": teams_known.get(t) or _from_slug(t)} for t in slugs]
+    if _once(formats):
+        out["formats"] = _once(formats)
+    if _once(sides):
+        out["sides"] = _once(sides)
+    return out
+
+
+def _players_in(value) -> dict:
+    """Every id and name pair in a tool's data."""
+    if isinstance(value, dict):
+        if value.get("player_id") and value.get("name"):
+            return {value["player_id"]: value["name"]}
+        value = list(value.values())
+    out = {}
+    for x in value if isinstance(value, list) else []:
+        out |= _players_in(x)
+    return out
+
+
+def _once(items: list) -> list:
+    return list(dict.fromkeys(x for x in items if x))
+
+
+def _from_slug(slug: str) -> str:
+    name, _, side = slug.rpartition("-")
+    return name.replace("-", " ").title() if side in ("men", "women") else slug
+
+
+def _team(t: dict) -> str:
+    side = t["slug"].rpartition("-")[2]
+    return "%s (%s)" % (t["name"], side) if side in ("men", "women") else t["name"]
+
+
+def _sides(about: dict) -> list[str]:
+    """Men's or women's, where no player or team says it."""
+    return [] if about.get("players") or about.get("teams") else about.get("sides", [])
+
+
+def _formats(about: dict) -> list[str]:
+    return [SCOPES.get(f, f) for f in about.get("formats", [])]
+
+
+def shown(about: dict) -> str:
+    """The "Interpreted as" line a visitor reads."""
+    return " · ".join([p["name"] for p in about.get("players", [])]
+                      + [_team(t) for t in about.get("teams", [])]
+                      + _sides(about) + _formats(about))
+
+
+def for_model(about: dict, exchanges: list[dict]) -> str:
+    """The note that goes before a follow-up question. Each question and reply is one line, so that
+    neither can pose as another."""
+    if not exchanges:
+        return ""
+    lines = [EARLIER]
+    for e in exchanges:
+        lines += ["Q: " + " ".join(e["question"].split()), "A: " + " ".join(e["text"].split())]
+    parts = ["player %s (player_id %s)" % (p["name"], p["id"]) for p in about.get("players", [])]
+    parts += ["team %s (%s)" % (_team(t), t["slug"]) for t in about.get("teams", [])]
+    parts += ["side %s" % x for x in _sides(about)]
+    parts += ["scope %s" % f for f in about.get("formats", [])]      # as the tools take it
+    if parts:
+        lines.append("This was about: %s. The new question decides: if it names another player, "
+                     "team or format, use that." % "; ".join(parts))
+    return "[%s]" % "\n".join(lines)

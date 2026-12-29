@@ -81,7 +81,7 @@ def test_a_follow_up_may_use_data_from_an_earlier_turn(tmp_path):
     a, script = agent(tmp_path, look_up(), submit("15209"), submit("15209"), submit("15209"))
     a.ask("one", "How many runs?")
     assert a.ask("one", "Say that again?").attempt.response.outcome == "answer"
-    assert script.seen[-1][0] == ("user", "How many runs?")            # the loop remembers
+    assert "Q: How many runs?" in script.seen[-1][0][1]                # it is remembered
     assert a.ask("two", "Say that again?").attempt.response.outcome == "refusal"
     assert script.seen[-1] == [("user", "Say that again?")]            # another conversation
 

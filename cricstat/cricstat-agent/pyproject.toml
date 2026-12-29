@@ -9,7 +9,8 @@ description = "Ask the Analyst: a LangGraph agent over the cricstat tools (PHL-4
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [{name = "Archit Pandya", email = "archit@pandyahomelab.com"}]
-dependencies = ["cricstat-tools[sql]", "pydantic>=2.10,<3", "httpx>=0.28,<1", "langgraph>=1.3.6,<1.4"]
+dependencies = ["cricstat-tools[sql]", "pydantic>=2.10,<3", "httpx>=0.28,<1", "langgraph>=1.3.6,<1.4",
+                "langgraph-checkpoint-sqlite>=3.2,<3.3"]
 
 [project.optional-dependencies]
 claude = ["anthropic>=2.21,<3"]

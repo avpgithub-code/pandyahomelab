@@ -1,82 +1,105 @@
 """The agent: a LangGraph graph around the tool loop.
 
-    load memory -> answer (the loop) -> check -> save
+    answer (the loop) -> check -> save
 
-The whole loop is one step, so the model and tool calls are in Turn.steps, not in the graph.
-Memory lasts as long as the Agent does; PHL-46 makes it last longer."""
+The whole loop is one step, so the model and tool calls are in Turn.steps, not in the graph. The
+checkpointer loads a conversation before the first step and saves it after the last. What it saves
+is the plain data in State; the question and the turn are never written."""
 import time
 import uuid
-from typing import TypedDict
+from typing import Annotated, TypedDict
 
+from langgraph.channels.untracked_value import UntrackedValue
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
-from cricstat_agent import checks
+from cricstat_agent import checks, memory
 from cricstat_agent.loop import Conversation, Toolset, Turn
 from cricstat_agent.providers import Settings
 from cricstat_agent.replies import Response
 from cricstat_agent.spending import Ledger
 
-
-class Memory:
-    """What is kept of one conversation."""
-
-    def __init__(self, talk: Conversation):
-        self.talk = talk
-        self.found: list = []        # data the tools have given so far
+DAY = 86400
 
 
 class State(TypedDict, total=False):
-    thread: str
-    question: str
-    memory: Memory
-    turn: Turn
+    question: Annotated[str, UntrackedValue]
+    turn: Annotated[Turn, UntrackedValue]        # holds the raw tool results
+    exchanges: list[dict]                        # question, and the reply the visitor saw
+    about: dict                                  # "Interpreted as"
+    found: bool                                  # data has been looked up
+    started: float                               # seconds since 1970
 
 
 class Agent:
     def __init__(self, provider, settings: Settings, tools: Toolset, ledger: Ledger,
-                 clock=time.monotonic, sleep=time.sleep):
-        self.tools = tools
+                 clock=time.monotonic, sleep=time.sleep, checkpointer=None, today=time.time):
+        self.tools, self.today = tools, today
         self._loop = (provider, settings, tools, ledger, clock, sleep)
-        self._threads: dict[str, Memory] = {}
+        self.saved = checkpointer or memory.saver()
         g = StateGraph(State)
-        steps = [("load", self._load), ("answer", self._answer), ("check", self._check),
-                 ("save", self._save)]
         before = START
-        for name, step in steps:
+        for name, step in [("answer", self._answer), ("check", self._check), ("save", self._save)]:
             g.add_node(name, step)
             g.add_edge(before, name)
             before = name
         g.add_edge(before, END)
-        self.graph = g.compile()
+        self.graph = g.compile(checkpointer=self.saved)
+        self.forget_old()
 
     def ask(self, thread: str, question: str) -> Turn:
         """CapReached and a fatal ModelError go through, as in the loop."""
+        if self.today() - self._forgot >= DAY:
+            self.forget_old()
+        config = {"configurable": {"thread_id": thread}}
+        started = self.graph.get_state(config).values.get("started")
+        if started is not None and self._old(started):
+            self.saved.delete_thread(thread)
         # LangGraph brings LangSmith along. It isn't used, whatever the environment says.
         with tracing_context(enabled=False):
-            return self.graph.invoke({"thread": thread, "question": question})["turn"]
+            # "exit": one checkpoint for each turn, none between the steps.
+            return self.graph.invoke({"question": question}, config, durability="exit")["turn"]
 
     def conversation(self) -> "Thread":
         return Thread(self, uuid.uuid4().hex)
 
-    def _load(self, state: State) -> State:
-        memory = self._threads.get(state["thread"])
-        return {"memory": memory or Memory(Conversation(*self._loop))}
+    def forget_old(self) -> int:
+        """Delete conversations begun more than memory.DAYS ago. Gives back how many."""
+        ages: dict[str, float] = {}
+        for c in self.saved.list(None):
+            thread = c.config["configurable"]["thread_id"]
+            started = c.checkpoint["channel_values"].get("started", 0)     # 0: nothing was saved
+            ages[thread] = max(ages.get(thread, 0), started)
+        old = [t for t, started in ages.items() if self._old(started)]
+        for thread in old:
+            self.saved.delete_thread(thread)
+        conn = getattr(self.saved, "conn", None)
+        if old and conn:                                 # or they stay in SQLite's side file
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        self._forgot = self.today()
+        return len(old)
+
+    def _old(self, started: float) -> bool:
+        return self.today() - started > memory.DAYS * DAY
 
     def _answer(self, state: State) -> State:
-        return {"turn": state["memory"].talk.ask(state["question"])}
+        talk = Conversation(*self._loop, context=memory.for_model(
+            state.get("about", {}), state.get("exchanges", [])))
+        return {"turn": talk.ask(state["question"])}
 
     def _check(self, state: State) -> State:
-        turn, memory = state["turn"], state["memory"]
+        turn = state["turn"]
         given = turn.attempt.response
         if given is None:
             return {}
-        found = memory.found + checks.found_by(turn.steps)
-        if checks.from_memory(given, found, self.tools.system):
+        found, before = checks.found_by(turn.steps), state.get("found", False)
+        if not before and checks.from_memory(given, found, self.tools.system):
             note = "withheld, no data behind it: %s" % given.model_dump_json()
             attempt = turn.attempt.model_copy(update={"response": Response(
                 outcome="refusal", values=[], text=checks.NO_DATA)})
             return {"turn": turn.model_copy(update={"attempt": attempt, "notes": [note]})}
+        if before:                   # figures already shown may be said again
+            found = found + [e["values"] for e in state.get("exchanges", [])]
         odd = checks.unmatched(given, found)
         if odd:
             note = "in no tool result: %s" % ", ".join(odd)
@@ -84,10 +107,18 @@ class Agent:
         return {}
 
     def _save(self, state: State) -> State:
-        memory = state["memory"]
-        memory.found += checks.found_by(state["turn"].steps)
-        self._threads[state["thread"]] = memory
-        return {}
+        """A turn without a reply changes nothing."""
+        turn, about = state["turn"], state.get("about", {})
+        out: State = {"started": state.get("started") or self.today()}
+        given = turn.attempt.response
+        if turn.attempt.status == "ok" and given:
+            about = memory.interpreted(about, turn.steps)
+            exchange = {"question": state["question"], **given.model_dump()}
+            out |= {"about": about,
+                    "exchanges": [*state.get("exchanges", []), exchange][-memory.KEEP:],
+                    "found": state.get("found", False) or bool(checks.found_by(turn.steps))}
+        out["turn"] = turn.model_copy(update={"about": memory.shown(about)})
+        return out
 
 
 class Thread:
