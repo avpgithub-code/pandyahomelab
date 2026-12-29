@@ -1,14 +1,58 @@
-# The "Ask the Analyst" stack (PHL-4). Phoenix keeps the agent's traces; the agent joins it in PHL-48.
+# The "Ask the Analyst" stack (PHL-4): the agent, and Phoenix for its traces.
 # Its own file, so that the live cricstat stack is never touched. That stack must be up first: it
-# makes the network.
+# makes the network and serves the data.
 # Usage (from this folder):
-#   sudo docker compose up -d
+#   sudo docker compose up -d cricstat-phoenix
+#   sudo sh cd-pull.sh            # the agent: pull, test on the NAS, start, roll back if unhealthy
+# The agent needs the env file below, which holds the model key and is never in git:
+#   /volume1/llm/agent/agent.env (mode 600), one line: ANTHROPIC_API_KEY=...
+# No quotes around values: cd-pull.sh also reads the file with `docker run --env-file`.
+# Compose reads the whole of this file, so without the env file even Phoenix's commands stop.
 # Phoenix has no login and listens on the NAS only: http://127.0.0.1:8042
 # Live traces hold visitors' questions: give the project "cricstat-agent" a 30-day retention policy
 # (Settings -> Usage & Retention: a policy that runs daily; reload the page to pick it).
 # "cricstat-evals" keeps the default, which is no limit.
 
 services:
+  cricstat-agent:
+    image: cricstat-agent:latest        # from GHCR via cd-pull.sh; `build:` only for emergencies
+    build:
+      context: ../../cricstat
+      dockerfile: cricstat-agent/docker/Dockerfile
+    container_name: cricstat-agent
+    user: "1026:100"                    # the operator UID (ADR-009); /data belongs to it
+    env_file: ${AGENT_ENV_FILE:-/volume1/llm/agent/agent.env}
+    environment:
+      PHOENIX_URL: http://cricstat-phoenix:6006
+    volumes:
+      # The DIRECTORY, read-only, as for cricstat-api: run_sql reads the serving database.
+      - /volume1/pandya-homelab/cricstat/data/db:/cricstat/data/db:ro
+      - agent-data:/data                # conversations (30 days) and the month's spending
+    ports:
+      - "127.0.0.1:8041:8000"           # no login: never publish it more widely
+    networks:
+      cricstat-network:
+        ipv4_address: 172.25.0.11
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 768m                     # the agent, and two run_sql queries of up to 256 MiB
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/health', timeout=8)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   cricstat-phoenix:
     image: arizephoenix/phoenix:version-23.4.0      # the version tried on this NAS (PHL-44)
     container_name: cricstat-phoenix
@@ -35,6 +79,7 @@ services:
         max-file: "3"
 
 volumes:
+  agent-data:
   phoenix-data:
 
 networks:

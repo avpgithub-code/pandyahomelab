@@ -256,6 +256,15 @@ class Claude:
         self._client = anthropic.Anthropic(api_key=key, base_url=s.base_url, max_retries=0,
                                            http_client=http_client)
 
+    def check(self) -> None:
+        """That the key is accepted and the model exists. Looking a model up costs nothing."""
+        try:
+            self._client.models.retrieve(self.s.model, timeout=20)
+        except self._sdk.APIStatusError as e:
+            raise _refused(e.status_code, e.message, e.response.headers) from e
+        except self._sdk.APIConnectionError as e:
+            raise ModelError("no connection: %s" % e, retry=True) from e
+
     def request(self, system: str, tools: list[dict], items: list[tuple]) -> dict:
         messages = []
         for kind, x in items:

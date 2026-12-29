@@ -14,6 +14,7 @@ dependencies = ["cricstat-tools[sql]", "pydantic>=2.10,<3", "httpx>=0.28,<1", "l
 
 [project.optional-dependencies]
 claude = ["anthropic>=2.21,<3"]
+service = ["fastapi>=0.124,<0.125", "uvicorn>=0.33,<0.34"]
 
 [tool.setuptools]
 packages = ["cricstat_agent"]

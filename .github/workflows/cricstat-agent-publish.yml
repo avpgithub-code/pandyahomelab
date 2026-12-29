@@ -1,0 +1,70 @@
+# cricstat-agent publish (PHL-48). Builds, smoke-tests and publishes the agent image to GHCR, behind the
+# `nas-production` approval gate. Runs ONLY when the agent or its tools change on main, or when started by
+# hand. The NAS pulls it via deployment/cricstat-agent/cd-pull.sh. The image holds no key.
+# Lint/tests live in cricstat-ci.yml and run on every change.
+name: cricstat-agent-publish
+
+on:
+  push:
+    branches: [main]
+    paths: ["cricstat/cricstat-agent/**", "cricstat/cricstat-tools/**"]   # image inputs; edits to this file: test with a manual run
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# As for the other images: a newer run replaces an older one, also one waiting for approval.
+concurrency:
+  group: cricstat-agent-publish-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    environment: nas-production          # required reviewer = the approval gate
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build for smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: cricstat
+          file: cricstat/cricstat-agent/docker/Dockerfile
+          load: true
+          tags: cricstat-agent:smoke
+      - name: Smoke test as the operator UID, read-only root, no API → expect 503
+        run: |
+          docker run -d --name agent --read-only --tmpfs /tmp -v agent-data:/data -e ANTHROPIC_API_KEY=none -p 127.0.0.1:8049:8000 cricstat-agent:smoke
+          for i in $(seq 1 60); do
+            code=$(curl -s -o body.json -w '%{http_code}' http://127.0.0.1:8049/v1/health || true)
+            [ "$code" = 503 ] && grep -q 'statistics service' body.json && { echo "ok: $(cat body.json)"; exit 0; }
+            sleep 1
+          done
+          docker logs agent; exit 1
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/avpgithub-code/cricstat-agent
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+          labels: |
+            org.opencontainers.image.title=cricstat-agent
+            org.opencontainers.image.description=Ask the Analyst, a private agent service over cricstat (pandyaHomeLab)
+      - name: Publish (same build, from cache)
+        uses: docker/build-push-action@v7
+        with:
+          context: cricstat
+          file: cricstat/cricstat-agent/docker/Dockerfile
+          platforms: linux/amd64        # the NAS is x86_64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
