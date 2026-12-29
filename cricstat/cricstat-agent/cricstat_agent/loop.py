@@ -1,4 +1,5 @@
-"""One question: the model calls tools until it submits an answer. No agent framework here."""
+"""One question: the model calls tools until it submits an answer. No agent framework here;
+graph.py goes around it, and the evals can run it with or without."""
 import json
 import re
 import time
@@ -86,6 +87,7 @@ class Turn(BaseModel):
     usage: Usage = Usage()
     usd: float = 0.0             # the most it could have been, where the provider didn't say
     reminded: bool = False
+    notes: list[str] = []          # what the agent's checks found
     model: str = ""              # as the provider names it
     steps: list[dict[str, Any]] = []
 

@@ -542,3 +542,21 @@ def test_did_you_mean_is_added_in_code_once_and_only_to_answers():
     assert again.text == said.text
     ask = Submission(outcome="clarify", values=["a"], text="Which one?")
     assert with_follow_up(turn, ask).text == "Which one?"
+
+
+def test_the_agent_graph_is_scored_like_the_loop(snap, tmp_path):
+    assert go(snap, tmp_path, "plain") == go(snap, tmp_path, "agent", engine="graph") == "finished"
+    plain, agent = (runs.finished(tmp_path / n) for n in ("plain", "agent"))
+    assert {i: r["verdict"] for i, r in agent.items()} == {
+        i: r["verdict"] for i, r in plain.items()}
+    scored = runs.report(CASES, snap, tmp_path / "agent")
+    assert "replies withheld for having no data: none" in scored
+    assert "agent graph" not in runs.report(CASES, snap, tmp_path / "plain")
+    with pytest.raises(runs.RunError, match="different engine"):
+        go(snap, tmp_path, "plain", engine="graph")
+    # A run saved before there was an engine to choose was the loop's.
+    path = tmp_path / "plain" / "run.json"
+    about = json.loads(path.read_text())
+    del about["engine"]
+    path.write_text(json.dumps(about))
+    assert go(snap, tmp_path, "plain") == "finished"

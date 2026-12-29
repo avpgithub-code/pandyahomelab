@@ -2,10 +2,10 @@
 
 A right answer given without any data from the tools came from the model's memory. It isn't counted
 as correct: on the site the same model would give old or invented figures with the same ease."""
-import json
 import re
 from pathlib import Path
 
+from cricstat_agent.checks import data
 from cricstat_agent.spending import whole_lines
 
 from cricstat_evals.marking import Attempt, Mark, Value, day, matches, number, words
@@ -28,17 +28,6 @@ def results(run: Path) -> dict[str, dict[int, list]]:
             if found:
                 turns[s["parent_id"]].append(found)
     return out
-
-
-def data(result: str):
-    """What a tool found, without the parts that only repeat the request. None if nothing."""
-    reply = json.loads(result)
-    found = reply if "status" not in reply else reply["data"] if reply["status"] == "ok" else None
-    if not isinstance(found, dict):
-        return found
-    if found.get("rows") == []:
-        return None
-    return {k: v for k, v in found.items() if k not in ("query", "columns", "truncated")}
 
 
 def _leaves(x):
