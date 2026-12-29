@@ -113,8 +113,14 @@ question that was cut off, and any that failed outside the model, are asked agai
 settings, questions or instructions: give it a new name.
 
 **Results**, outside the repo: `run.json` (settings), `results.jsonl` (answers, marks, tokens, cost, time) and
-`spans.jsonl` (every step, with the OpenInference names Phoenix uses; not yet loaded into Phoenix, see PHL-4).
+`spans.jsonl` (every step, with the OpenInference names Phoenix uses; load them as below).
 `report` marks the saved answers again, so correcting an expected answer costs nothing.
+
+**Traces in Phoenix.** This loads every run's traces into the project `cricstat-evals`, each marked with its run's name
+(`metadata.run`). Running it again adds only what is new. The traces are old, so widen Phoenix's time range to see them.
+```
+python -m cricstat_evals traces <results folder> --url http://127.0.0.1:8042
+```
 
 **Did it use cricstat?** `report` checks this with `spans.jsonl`; the lines shown during a run don't have it yet.
 - A right answer without any data from a successful tool call, in that turn or an earlier one, came from the model's

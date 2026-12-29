@@ -38,6 +38,19 @@ look-ups behind them, Haiku told visitors it had made the figures up.
 is deleted 30 days after its first question, even if it is still in use. That happens when the agent starts and then
 once a day, on the next question. Deleted rows are overwritten.
 
+## Traces
+`tracing.py` sends each turn to a self-hosted [Phoenix](../../deployment/cricstat-agent/docker-compose.yml). Tracing is
+off unless `PHOENIX_URL` is set and the agent is given it: `Agent(..., trace=tracing.from_env(settings))`.
+
+One question is one trace: the question, the reply, "Interpreted as", cost, time and any note from the check, with each
+model call (tokens, cost, what it asked for) and tool call (arguments, result) under it. The instructions and the rest of
+what the model is sent are left out. A conversation is a Phoenix session. A trace is sent after the reply, on a thread of
+its own, so a slow or stopped Phoenix never holds up or breaks an answer; that trace is lost, and a warning says so
+without repeating the question.
+
+Live traces go to the project `cricstat-agent`, which needs a retention policy of 30 days, set in Phoenix. It counts
+from each question, so a trace can stay a little longer than the conversation's memory, which counts from the first one.
+
 ## Tests
 Needs Python 3.12.
 ```

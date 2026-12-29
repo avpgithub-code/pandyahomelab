@@ -10,10 +10,10 @@ import json
 import re
 import uuid
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
-from cricstat_agent import providers
+from cricstat_agent import providers, tracing
 from cricstat_agent.graph import Agent
 from cricstat_agent.loop import Conversation, Toolset, Turn
 from cricstat_agent.providers import ModelError, Settings, SettingsError
@@ -173,54 +173,39 @@ def run(cases: list[Case], folder: Path, results: Path, name: str, s: Settings, 
 
 
 # ── traces ──
-def _span(name: str, kind: str, trace: str, parent: str | None, start: str, seconds: float,
-          ok: bool, **attributes) -> dict:
-    end = datetime.fromisoformat(start) + timedelta(seconds=seconds)
-    return {"name": name, "span_kind": kind, "parent_id": parent, "start_time": start,
-            "end_time": end.astimezone(UTC).isoformat(timespec="milliseconds"),
-            "status_code": "OK" if ok else "ERROR",
-            "context.trace_id": trace, "context.span_id": uuid.uuid4().hex[:16],
-            **{"attributes." + k.replace("__", "."): v for k, v in attributes.items()
-               if v is not None}}
-
-
 def spans(case: Case, turns: list[Turn], given: list[Mark], trace: str, s: Settings) -> list[dict]:
-    """OpenInference names: a chain per question, an agent per turn, then model and tool calls."""
-    top = _span(case.id, "CHAIN", trace, None, turns[0].started,
-                (datetime.fromisoformat(turns[-1].started)
-                 - datetime.fromisoformat(turns[0].started)).total_seconds() + turns[-1].seconds,
-                turns[-1].attempt.status == "ok", session__id=trace,
-                metadata={"case": case.id, "topic": case.topic, "kind": case.kind,
-                          "difficulty": case.difficulty})
+    """A chain per question, then each turn with its model and tool calls."""
+    top = tracing.span(
+        case.id, "CHAIN", trace, None, turns[0].started,
+        (datetime.fromisoformat(turns[-1].started)
+         - datetime.fromisoformat(turns[0].started)).total_seconds() + turns[-1].seconds,
+        turns[-1].attempt.status == "ok", session__id=trace,
+        metadata={"case": case.id, "topic": case.topic, "kind": case.kind,
+                  "difficulty": case.difficulty})
     out = [top]
     for n, (t, m) in enumerate(zip(turns, given, strict=True), 1):
-        a = t.attempt
-        turn = _span("turn %d" % n, "AGENT", trace, top["context.span_id"], t.started, t.seconds,
-                     a.status == "ok", session__id=trace, input__value=t.ask,
-                     output__value=a.response.model_dump_json() if a.response else a.detail,
-                     metadata={"verdict": m.verdict, "reasons": m.reasons, "usd": t.usd,
-                               "status": a.status, "reminded": t.reminded,
-                               **({"notes": t.notes} if t.notes else {})})
-        out.append(turn)
-        for x in t.steps:
-            base = (trace, turn["context.span_id"], x["started"], x["seconds"])
-            if x["kind"] == "tool":
-                out.append(_span(x["name"], "TOOL", *base, not x["failed"], tool__name=x["name"],
-                                 input__value=json.dumps(x["args"], ensure_ascii=False),
-                                 output__value=x["result"]))
-                continue
-            u = providers.Usage(**(x.get("usage") or {}))
-            into = u.input + u.cache_read + u.cache_write
-            out.append(_span(
-                "model", "LLM", *base, "error" not in x, llm__model_name=t.model or s.model,
-                llm__provider=s.provider, llm__token_count__prompt=into,
-                llm__token_count__completion=u.output, llm__token_count__total=into + u.output,
-                llm__token_count__prompt_details__cache_read=u.cache_read,
-                llm__token_count__prompt_details__cache_write=u.cache_write,
-                llm__cost__total=x["usd"],
-                output__value=x.get("error") or json.dumps(
-                    {"text": x["text"], "calls": x["calls"]}, ensure_ascii=False)))
+        out += tracing.turn_spans(t, "turn %d" % n, trace, top["context.span_id"], s,
+                                  {"verdict": m.verdict, "reasons": m.reasons}, session__id=trace)
     return out
+
+
+def load_traces(results: Path, url: str, project: str = "cricstat-evals", say=print,
+                transport=None) -> None:
+    """Send every run's saved traces to Phoenix, each marked with its run's name. Spans that are
+    there already are left as they are, so it can be run again."""
+    files = sorted(Path(results).glob("*/spans.jsonl"))
+    if not files:
+        raise RunError("no spans.jsonl in the folders under %s" % results)
+    with tracing.client(url, 30, transport) as http:
+        for path in files:
+            traces: dict[str, list[dict]] = {}
+            for x in whole_lines(path):
+                if "attributes.metadata" in x:
+                    x["attributes.metadata"] = {**x["attributes.metadata"], "run": path.parent.name}
+                traces.setdefault(x["context.trace_id"], []).append(x)
+            sent = sum(tracing.post(http, project, some) for some in traces.values())
+            say("%-45s %5d questions, %6d spans, %6d new" % (
+                path.parent.name, len(traces), sum(map(len, traces.values())), sent))
 
 
 # ── report ──
