@@ -9,6 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 KEEP = 6                             # exchanges
 DAYS = 30                            # from a conversation's first question
+DAY = 86400
 # The model gets earlier exchanges as a note, not as turns of its own: shown its own replies without
 # the look-ups behind them, Haiku told visitors it had made the figures up.
 EARLIER = ("Earlier in this conversation, for context. The replies were given to the visitor and "
@@ -37,6 +38,27 @@ def saver(path=None):
     out = SqliteSaver(conn)
     out.setup()
     return out
+
+
+def old(started: float, now: float) -> bool:
+    return now - started > DAYS * DAY
+
+
+def forget_old(saved, now: float) -> int:
+    """Delete conversations begun more than DAYS ago. Gives back how many."""
+    ages: dict[str, float] = {}
+    for c in saved.list(None):
+        thread = c.config["configurable"]["thread_id"]
+        started = c.checkpoint["channel_values"].get("started", 0)     # 0: nothing was saved
+        ages[thread] = max(ages.get(thread, 0), started)
+    gone = [t for t, started in ages.items() if old(started, now)]
+    for thread in gone:
+        saved.delete_thread(thread)
+    conn = getattr(saved, "conn", None)
+    if gone and conn:                                   # or they stay in SQLite's side file
+        with saved.lock:                                # another question may be saving
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    return len(gone)
 
 
 def interpreted(before: dict, steps: list[dict]) -> dict:

@@ -139,6 +139,11 @@ class Visitors:
         row = self._db.execute("SELECT n FROM asked WHERE day = ? AND visitor = ?", key).fetchone()
         return row[0] if row else 0
 
+    def forget_old(self) -> None:
+        """Delete earlier days' rows without waiting for a visitor."""
+        with self._lock:
+            self._today("")
+
     def left(self, address: str) -> int:
         with self._lock:
             return max(0, self.limit - self._asked(self._today(address)))
