@@ -7,6 +7,7 @@
 - The note about earlier turns says that a name alone asks the last question again (PHL-50).
 
 ### Added
+- `POST /v1/ask/stream`: progress steps as Server-Sent Events, then the checked answer whole (PHL-52).
 - Limits for a public page: a $0.25 daily spending cap, 20 questions a day for each visitor, `GET /v1/quota`,
   `remaining_today` in each answer, and a file that switches the service off (PHL-51).
 - A private service: `POST /v1/ask` and `GET /v1/health`, a free `selftest`, a monthly spending cap, an image and

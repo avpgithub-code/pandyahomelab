@@ -15,6 +15,7 @@ from cricstat_agent.replies import Attempt, Outcome, Response
 from cricstat_agent.spending import LONGEST, Ledger, body_size, most
 
 STEPS = 12                       # requests per turn
+CHECKING = ""                    # given to `progress` when the reply is about to be checked
 TRIES = 4                        # per request, when the provider is busy
 SUBMIT = "submit_answer"
 REMINDER = ("This is not a new question. Your last reply wasn't sent, because it didn't come "
@@ -97,13 +98,15 @@ def now() -> str:
 
 class Conversation:
     def __init__(self, provider, settings: Settings, tools: Toolset, ledger: Ledger,
-                 clock=time.monotonic, sleep=time.sleep, context: str = ""):
+                 clock=time.monotonic, sleep=time.sleep, context: str = "",
+                 progress: Callable[[str], None] | None = None):
         """`context`: what came before, when a conversation is taken up again. It goes before the
-        first question."""
+        first question. `progress`: told each tool's name before it is called."""
         self.provider, self.s, self.tools, self.ledger = provider, settings, tools, ledger
         self.clock, self.sleep = clock, sleep
         self.items: list[tuple] = []
         self.context = context
+        self.progress = progress or (lambda name: None)
 
     def ask(self, question: str) -> Turn:
         """CapReached and a fatal ModelError go through: they stop the run."""
@@ -169,6 +172,7 @@ class Conversation:
                 continue
             done = {}
             for c in reply.calls:
+                self.progress(c.name)
                 start, began = now(), self.clock()
                 if c.args is None:
                     content, failed = "The arguments aren't a JSON object.", True

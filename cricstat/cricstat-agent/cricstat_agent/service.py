@@ -5,13 +5,15 @@
 
 It has no login: deployment/cricstat-agent publishes it on 127.0.0.1. Visitor limits apply to the
 requests that come through the web server (limits.py). Questions are never logged."""
+import json
 import logging
 import os
+import queue
 import sqlite3
 import sys
 import threading
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import NamedTuple
@@ -22,11 +24,12 @@ from cricstat_tools import ApiClient
 from cricstat_tools.client import DEFAULT_TIMEOUT, DEFAULT_URL
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from cricstat_agent import limits, memory, providers, tools, tracing
 from cricstat_agent.graph import Agent
+from cricstat_agent.loop import CHECKING
 from cricstat_agent.providers import KEYS, ModelError, SettingsError
 from cricstat_agent.spending import CapReached
 
@@ -43,6 +46,12 @@ LONGEST_QUESTION = 500
 # Names the service answers to. Any other is a browser pointed here by someone else's web page.
 HOSTS = ["127.0.0.1", "localhost", "cricstat-agent"]
 ID = r"^[0-9a-f]{32}$"
+KEEP_ALIVE = 5                   # seconds of quiet before a stream says it is still there
+# All that a stream says before the reply: nothing the model or a tool wrote.
+READING = "Reading your question"
+STEPS = {"resolve_player": "Looking up the player", "resolve_team": "Looking up the team",
+         CHECKING: "Checking the answer"}
+GETTING = "Getting the statistics"      # every other tool
 log = logging.getLogger("cricstat_agent")
 
 
@@ -170,14 +179,19 @@ def until_tomorrow(service: Service) -> dict:
     return {"Retry-After": str(int((limits.midnight(now) - now).total_seconds()) + 1)}
 
 
-def answer(service: Service, busy: Busy, q: Question, who: str | None = None) -> Answer:
+def answer(service: Service, busy: Busy, q: Question, who: str | None = None,
+           progress: Callable[[str], None] | None = None) -> Answer:
+    """`progress` is told what is being done, first once the question has been accepted."""
     if service.off():
         raise HTTPException(503, "Ask the Analyst is switched off for the moment.")
     conversation = q.conversation_id or uuid.uuid4().hex
     counted = nullcontext() if who is None else service.visitors.question(who)
     try:
         with busy.on(conversation), counted:
-            turn, given = ask_agent(service, conversation, q.question)
+            if progress:
+                progress(READING)
+            turn, given = ask_agent(service, conversation, q.question,
+                                    progress and (lambda name: progress(STEPS.get(name, GETTING))))
     except limits.TooMany:
         raise HTTPException(429, "You have asked today's %d questions; please come back tomorrow."
                             % service.visitors.limit, until_tomorrow(service)) from None
@@ -186,10 +200,63 @@ def answer(service: Service, busy: Busy, q: Question, who: str | None = None) ->
     return Answer(conversation, given.outcome, given.text, given.values, turn.about, left)
 
 
-def ask_agent(service: Service, conversation: str, question: str):
+def event(name: str, data: dict) -> str:
+    """One Server-Sent Event. JSON has no line breaks, so the data is one line."""
+    return "event: %s\ndata: %s\n\n" % (name, json.dumps(data))
+
+
+def stream(service: Service, busy: Busy, q: Question, who: str | None = None) -> Iterator[str]:
+    """answer() as events: progress, then the checked reply or an error. A refusal to take the
+    question is raised here, before there is a stream. The work has a thread of its own, so a
+    visitor who leaves changes nothing: the reply is finished, saved and counted."""
+    events: queue.Queue = queue.Queue()
+    said = []
+
+    def progress(text: str):
+        if said[-1:] != [text]:
+            said.append(text)
+            events.put(("progress", {"text": text}))
+
+    def work():
+        try:
+            events.put(("answer", answer(service, busy, q, who, progress)._asdict()))
+        except HTTPException as e:
+            events.put(("error", e))
+        except Exception as e:       # the stream must end; the message could quote the question
+            log.error("failed: %s", type(e).__name__)
+            events.put(("error", HTTPException(500, "Something went wrong; please ask again.")))
+
+    threading.Thread(target=work, daemon=True).start()
+    first = events.get()
+    if first[0] == "error":
+        raise first[1]
+
+    def send():
+        name, data = first
+        while True:
+            if name == "error":
+                wait = (data.headers or {}).get("Retry-After")
+                yield event(name, {"status": data.status_code, "detail": data.detail,
+                                   "retry_after": wait and int(wait)})
+                return
+            yield event(name, data)
+            if name == "answer":
+                return
+            while True:
+                try:
+                    name, data = events.get(timeout=KEEP_ALIVE)
+                    break
+                except queue.Empty:
+                    yield ": still working\n\n"
+
+    return send()
+
+
+def ask_agent(service: Service, conversation: str, question: str,
+              progress: Callable[[str], None] | None = None):
     """The turn and its reply. Every way of getting none is an exception."""
     try:
-        turn = service.agent().ask(conversation, question)
+        turn = service.agent().ask(conversation, question, progress)
     except Unavailable as e:
         raise HTTPException(503, "Unavailable: %s." % e) from None
     except limits.DayCapReached as e:
@@ -241,6 +308,13 @@ def create_app(service: Service) -> FastAPI:
     @app.post("/v1/ask")
     def ask(q: Question, request: Request):
         return answer(service, busy, q, visitor(service, request))._asdict()
+
+    @app.post("/v1/ask/stream")
+    def ask_stream(q: Question, request: Request):
+        return StreamingResponse(
+            stream(service, busy, q, visitor(service, request)), media_type="text/event-stream",
+            # Nginx would otherwise hold the events back until the end.
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
     return app
 
