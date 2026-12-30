@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Fixed
+- Old conversations and earlier days' visitor counts are deleted every hour by the service, not only when
+  someone asks a question (PHL-56).
 - A first name or surname alone, with no figures looked up, keeps the player already talked about in the
   "Interpreted as" line (PHL-50).
 - The note about earlier turns says that a name alone asks the last question again (PHL-50).

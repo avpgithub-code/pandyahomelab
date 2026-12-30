@@ -14,7 +14,7 @@ import sys
 import threading
 import uuid
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager, nullcontext
+from contextlib import asynccontextmanager, contextmanager, nullcontext
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote
@@ -43,6 +43,7 @@ ADDRESS = "cf-connecting-ip"     # set by Cloudflare, passed on by the web serve
 OFF = "off"                      # a file of this name in the data folder turns the service off
 AT_ONCE = 2                      # questions being answered; run_sql allows as many queries
 LONGEST_QUESTION = 500
+CLEAN_EVERY = 3600              # seconds between deletions of what is too old to keep
 # Names the service answers to. Any other is a browser pointed here by someone else's web page.
 HOSTS = ["127.0.0.1", "localhost", "cricstat-agent"]
 ID = r"^[0-9a-f]{32}$"
@@ -91,6 +92,16 @@ class Service:
         self.trace = tracing.from_env(self.settings, env)
         self._built: tuple[str, Agent] | None = None
         self._building = threading.Lock()
+
+    def forget_old(self) -> None:
+        """Delete what is past its time: old conversations, and earlier days' visitors. On a
+        clock, so it happens when nobody is asking."""
+        for step in (lambda: memory.forget_old(self.saved, self.now().timestamp()),
+                     self.visitors.forget_old):
+            try:
+                step()
+            except Exception as e:      # tried again next time; the message could quote a question
+                log.error("clean-up failed: %s", type(e).__name__)
 
     def off(self) -> bool:
         return (self.data / OFF).exists()
@@ -279,8 +290,27 @@ def ask_agent(service: Service, conversation: str, question: str,
     return turn, given
 
 
+def clean(service: Service, stop: threading.Event) -> None:
+    while True:
+        service.forget_old()
+        if stop.wait(CLEAN_EVERY):
+            return
+
+
 def create_app(service: Service) -> FastAPI:
-    app = FastAPI(title="cricstat agent", docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        stop = threading.Event()
+        cleaner = threading.Thread(target=clean, args=(service, stop), daemon=True)
+        cleaner.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            cleaner.join(timeout=5)
+
+    app = FastAPI(title="cricstat agent", docs_url=None, redoc_url=None, openapi_url=None,
+                  lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS)
     busy = app.state.busy = Busy()
 

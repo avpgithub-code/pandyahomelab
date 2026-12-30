@@ -4,6 +4,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -191,3 +193,25 @@ def test_a_predictor_reply_says_so_and_so_does_a_follow_up_without_a_look_up(mak
     same = {"conversation_id": first["conversation_id"]}
     assert http.post("/v1/ask", json={"question": "Sure?", **same}).json()["forecast"] is True
     assert http.post("/v1/ask", json={"question": "Bet?", **same}).json()["forecast"] is False
+
+
+def test_old_conversations_and_visitors_are_deleted_with_nobody_asking(make, monkeypatch):
+    later = [timedelta(0)]
+    service, _ = make(refuse(), now=lambda: limits.utc_now() + later[0])
+    with web(service)[1] as http:
+        first = http.post("/v1/ask", json={"question": "Hello?"}).json()
+    config = {"configurable": {"thread_id": first["conversation_id"]}}
+    with service.visitors.question("203.0.113.5"):
+        pass
+    rows = "SELECT COUNT(*) FROM asked"
+    service.forget_old()
+    assert service.saved.get(config) and service.visitors._db.execute(rows).fetchone() == (1,)
+
+    later[0] = timedelta(days=31)
+    cleaned = threading.Event()
+    real = service.forget_old
+    monkeypatch.setattr(service, "forget_old", lambda: (real(), cleaned.set()))
+    with web(service)[1]:                       # starting the service is enough
+        assert cleaned.wait(10)
+    assert service.saved.get(config) is None
+    assert service.visitors._db.execute(rows).fetchone() == (0,)

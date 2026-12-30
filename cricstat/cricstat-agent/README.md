@@ -35,8 +35,8 @@ earlier exchanges as a note before the new question, not as turns of its own: sh
 look-ups behind them, Haiku told visitors it had made the figures up.
 
 `memory.saver(path)` saves to a SQLite file; without a path, conversations last as long as the program. A conversation
-is deleted 30 days after its first question, even if it is still in use. That happens when the agent starts and then
-once a day, on the next question. Deleted rows are overwritten.
+is deleted 30 days after its first question, even if it is still in use. The service checks when it starts and then every
+hour, whether or not anyone is asking; earlier days' visitor counts go at the same time. Deleted rows are overwritten.
 
 ## Traces
 `tracing.py` sends each turn to a self-hosted [Phoenix](../../deployment/cricstat-agent/docker-compose.yml). Tracing is

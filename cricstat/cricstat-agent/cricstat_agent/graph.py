@@ -20,7 +20,7 @@ from cricstat_agent.providers import Settings
 from cricstat_agent.replies import Response
 from cricstat_agent.spending import Ledger
 
-DAY = 86400
+DAY = memory.DAY
 
 
 class State(TypedDict, total=False):
@@ -74,23 +74,12 @@ class Agent:
 
     def forget_old(self) -> int:
         """Delete conversations begun more than memory.DAYS ago. Gives back how many."""
-        ages: dict[str, float] = {}
-        for c in self.saved.list(None):
-            thread = c.config["configurable"]["thread_id"]
-            started = c.checkpoint["channel_values"].get("started", 0)     # 0: nothing was saved
-            ages[thread] = max(ages.get(thread, 0), started)
-        old = [t for t, started in ages.items() if self._old(started)]
-        for thread in old:
-            self.saved.delete_thread(thread)
-        conn = getattr(self.saved, "conn", None)
-        if old and conn:                                 # or they stay in SQLite's side file
-            with self.saved.lock:                        # another question may be saving
-                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        gone = memory.forget_old(self.saved, self.today())
         self._forgot = self.today()
-        return len(old)
+        return gone
 
     def _old(self, started: float) -> bool:
-        return self.today() - started > memory.DAYS * DAY
+        return memory.old(started, self.today())
 
     def _answer(self, state: State) -> State:
         talk = Conversation(*self._loop, context=memory.for_model(
