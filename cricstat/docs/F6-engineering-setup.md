@@ -41,14 +41,27 @@ From ADR-022:
 - **Names:** no container or image named `cricstat-*` exists.
 - **Guard:** the compose file declares the subnet explicitly, so Docker never auto-assigns a different one.
 - **Recheck before every deploy:** `docker network ls`, `ip route` and `ss -ltn`.
-- **DSM firewall (reviewed 2026-10-05): no change needed.**
+- **DSM firewall (reviewed 2026-10-05): no change needed then** (rules added later, below).
   - Public traffic arrives through the Cloudflare Tunnel, which is outbound.
   - Host ports bind to 127.0.0.1.
   - Container-to-host traffic is allowed by the existing `172.16.0.0/12` rule, which covers 172.25.
   - Egress to Cricsheet, Wikidata and Anthropic is outbound.
-  - **P4/P5 hardening item:** before the agent goes public, add a DSM deny rule for `172.25.0.0/24` placed *above*
-    the `172.16.0.0/12` allow, so containers that handle visitor input cannot open connections to DSM/host services.
-    Test it with the stack running, since rule order matters.
+- **DSM firewall rules for cricstat (added 2026-12-30, PHL-53).** Two rules in the `default` profile, placed above
+  the `172.16.0.0/12` allow. The first match wins:
+
+  | Order | Source | Ports (TCP and UDP) | Action |
+  |---|---|---|---|
+  | 1 | `172.25.0.0/24` | 53, 80, 443, 6006, 8000 | Allow |
+  | 2 | `172.25.0.0/24` | All | Deny |
+
+  - DSM applies each rule to forwarded traffic as well as to traffic to the NAS, so a plain deny would also have cut
+    the containers off from the internet and from each other. Hence the allow first: 80 and 443 for the internet,
+    53 for name lookups, 8000 (API, agent) and 6006 (Phoenix) between containers.
+  - **A new port between cricstat containers, or a new one outbound, must be added to rule 1.**
+  - **Accepted:** the containers can still reach the NAS itself on 53, 80 and 443 (on 80 and 443 DSM serves a page
+    that redirects to its sign-in, which is blocked). DSM rules can't filter by destination.
+  - **Checked 2026-12-30** from inside `cricstat-agent`: SSH, DSM sign-in and file sharing blocked; the Claude API,
+    Cricsheet, `cricstat-api` and Phoenix reachable.
 
 **Nginx changes** (when `cricstat-api` exists, not before; an upstream with no container crashes Nginx):
 ```nginx
@@ -134,4 +147,4 @@ the pipeline (0 / 1 / 2) drive the DSM email alert.
 1. ADR-022 accepted. NETWORK_CIDR_SUMMARY and ADR-016 Amendment 2 are updated.
 2. Pipeline deployed now.
 3. ML/DL `.env` permissions: awaiting the operator's yes or no.
-4. The DSM firewall deny rule for 172.25.0.0/24 is on the P4/P5 security checklist in CLAUDE.md.
+4. The DSM firewall rules for 172.25.0.0/24 were added on 2026-12-30 (§2).
