@@ -68,8 +68,7 @@ From ADR-022:
 upstream cricstat_api   { server 172.25.0.10:8000; }
 location /cricket/      { alias /var/www/html/cricket/; try_files $uri $uri/ =404; }   # static, cache like the homepage
 location /cricket/api/  { limit_req zone=cricstat_api burst=20 nodelay; proxy_pass http://cricstat_api/; }
-# P4:
-location /cricket/ask/api/ { proxy_buffering off; proxy_read_timeout 120s; proxy_pass http://cricstat_agent/; }
+# P4: see "Ask the Analyst, as built" below
 ```
 Plus a `limit_req_zone $http_cf_connecting_ip zone=cricstat_api:1m rate=10r/s;`, a pandya-nginx leg on
 cricstat-network at .20, and the bind mount `cricstat/web → /var/www/cricket:ro` (not inside `/var/www/html`, which is
@@ -77,6 +76,11 @@ itself a read-only bind mount). Nginx is rebuilt with `--no-cache` (nginx.conf i
 **As built (P0.4):** the upstream uses the container name (`cricstat-api:8000`); `/cricket/api/v1/admin/` returns 404
 (internal admin endpoints); `/cricket/api/` is GET/HEAD only and logged to the plain access log only (not visitor
 analytics); player and team pages use a regex location that serves the one page file.
+
+**Ask the Analyst, as built (PHL-54):** two exact locations, `/cricket/ask/api/v1/ask/stream` (POST, 5 a minute per
+visitor, not buffered) and `/cricket/ask/api/v1/quota` (GET); anything else under `/cricket/ask/api/` is 404. There is
+no upstream block: the name `cricstat-agent` is looked up per request, so Nginx starts even when the agent is down
+(those two paths then answer 502).
 
 ## 3. Data, permissions and the database swap
 - **Bind mounts:** `cricstat/data` and `cricstat/logs`.

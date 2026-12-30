@@ -214,6 +214,10 @@ Updated 2026-12-30 (PHL-52) to match what is built.
 | `GET /v1/quota` | `{remaining_today, limit_today, resets_at}`, for the "[n] of [N] questions left today" line |
 | `GET /v1/health` | Status, including whether the kill switch is on |
 
+**Public paths** (PHL-54), under `/cricket/ask/api/`: `POST v1/ask/stream` and `GET v1/quota`. Nginx answers 404 to
+every other path there, 403 to the wrong method and, over 5 questions a minute, 429 with its own error page (not
+JSON). `/v1/ask` and `/v1/health` are not public.
+
 ### 5.1 Stream events (what the Ask page renders)
 | Event | Payload | UI |
 |---|---|---|
