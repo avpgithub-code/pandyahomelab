@@ -60,7 +60,7 @@
 
 <main>
   <h1>Privacy</h1>
-  <p class="updated">Last updated: 9 October 2026</p>
+  <p class="updated">Last updated: 30 December 2026</p>
 
   <div class="summary">
     <strong>In short:</strong> no cookies, no advertising, no third-party trackers, and nothing is sold or shared.
@@ -104,13 +104,28 @@
     The IP hash is a one-way scrambled code. It lets me count a returning visitor once without storing the address itself.
   </p>
 
+  <h2>Ask the Analyst</h2>
+  <p>
+    <a href="/cricket/ask/">Ask the Analyst</a> answers cricket questions using an AI model. Please don't enter personal information.
+  </p>
+  <ul>
+    <li><strong>Your question</strong> is sent to Anthropic, which provides the model (Claude), along with recent questions and answers
+        from the same conversation and the cricket data looked up. Anthropic says it deletes this within 30 days and does not use it
+        to train its models. It can keep content longer if it is flagged as breaking its usage policy (up to 2 years) or if the law
+        requires. See <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" rel="noopener">Anthropic's retention policy</a>.</li>
+    <li><strong>On my server</strong>, the conversation is deleted 30 days after its first question. A record of each question, the answer
+        and the data looked up, used to check quality and fix faults, is deleted after about 30 days.</li>
+    <li><strong>The daily question limit</strong> uses a scrambled code made from your IP address, with a key that changes each day.
+        Both are deleted after the day ends (UTC).</li>
+  </ul>
+
   <h2>What is not collected</h2>
   <ul>
     <li>No cookies of any kind.</li>
     <li>No advertising, analytics or social-media scripts from other companies.</li>
     <li>No accounts, no email sign-ups, no payment details.</li>
     <li>Nothing you type into a demo is stored, apart from counting that the demo was run.
-        One exception: a player search on the cricstat pages is part of the page address, so the words you
+        There are two exceptions: <a href="/cricket/ask/">Ask the Analyst</a> (see above), and a player search on the cricstat pages is part of the page address, so the words you
         search for appear in the server log and visit statistics like any other address.</li>
   </ul>
 
@@ -125,6 +140,7 @@
   <p>
     The site runs on my own server at home. Traffic passes through <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare</a>,
     which protects and delivers the site, and email sent to the address above is forwarded by Cloudflare to my inbox.
+    Questions to Ask the Analyst are also processed by Anthropic, as described above.
     Nobody else receives the data, and it is never sold.
   </p>
 
