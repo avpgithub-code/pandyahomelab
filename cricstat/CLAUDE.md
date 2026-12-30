@@ -147,9 +147,8 @@ Build steps added 2026-10-06 (verified with synoschedtask; image 52d427de deploy
 `build` returned `unchanged` in 4s, same rules_sha as the host). Model jobs (P1) get appended later (F6 §4).
 
 ## P4/P5 security checklist (before the agent goes public)
-- [ ] **DSM firewall:** add a deny rule for `172.25.0.0/24` placed **above** the existing `172.16.0.0/12` allow, so
-      cricstat containers (which handle visitor input) cannot open connections to DSM/host services. They only need
-      each other, Nginx and the internet. Test with the stack running (rule order matters), and record it in F6 §2.
+- [x] **DSM firewall** (PHL-53, 2026-12-30): cricstat containers (which handle visitor input) may use only ports 53,
+      80, 443, 6006 and 8000; everything else from `172.25.0.0/24` is denied. Rules, order and check: F6 §2.
 - [ ] Agent safeguards from F5 §5.2: per-IP limits (5/min, 20/day), global daily budget cap, kill switch,
       30-day retention, tool output treated as data.
 - [ ] The `run_sql` fallback is read-only, SELECT-only (parsed), LIMIT-wrapped and time-limited, against views only.
