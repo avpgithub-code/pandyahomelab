@@ -205,30 +205,41 @@ results-list note. Team ids are the API team slugs (`india-men`); Afghanistan me
 The values shown are placeholders; the shape is the contract.
 
 ## 5. Endpoints — `cricstat-agent`
+Updated 2026-12-30 (PHL-52) to match what is built.
+
 | Endpoint | Purpose |
 |---|---|
-| `POST /v1/chat` | Body `{thread_id?, message}` (message ≤ 500 chars). Response is a **Server-Sent Events** stream (§5.1) |
+| `POST /v1/ask/stream` | Body `{question, conversation_id?}` (question ≤ 500 chars). A **Server-Sent Events** stream (§5.1). The Ask page uses this |
+| `POST /v1/ask` | The same body and reply as one JSON object, no steps. For the evals and checks on the home server |
 | `GET /v1/quota` | `{remaining_today, limit_today, resets_at}`, for the "[n] of [N] questions left today" line |
 | `GET /v1/health` | Status, including whether the kill switch is on |
 
 ### 5.1 Stream events (what the Ask page renders)
 | Event | Payload | UI |
 |---|---|---|
-| `interpreted` | `{filters: {competition, from, phase, min_overs, sort}, entities: [{type, id, name}]}` | "Interpreted as" chips |
-| `clarify` | `{question, options: [{id, label}]}` | "Which player do you mean?" buttons, then the stream ends |
-| `tool_call` | `{tool, args}` | "How this was computed": tool line |
-| `tool_result` | `{tool, rows, meta}`, where `meta` is the API envelope's meta (formula, data_as_of) | Result table + formula line |
-| `token` | `{text}` | Streaming answer text |
-| `final` | `{answer, provenance: [tool_result.meta…], model, usage: {input_tokens, output_tokens}}` | Done |
-| `refusal` | `{reason}`, e.g. out of scope, or the question needs data we don't have | Honest refusal |
-| `error` | Problem object | Error message |
+| `progress` | `{text}`, one of the fixed lines below | The current step |
+| `answer` | `{conversation_id, outcome, text, values, interpreted_as, remaining_today}`; `outcome` is `answer`, `clarify` or `refusal` | The reply, whole; the stream ends |
+| `error` | `{status, detail, retry_after}` | The message; the stream ends |
+
+- **Progress lines:** "Reading your question", "Looking up the player", "Looking up the team", "Getting the statistics",
+  "Checking the answer". The same line isn't sent twice in a row. No name, argument, tool result or model text is sent
+  before the reply has been checked, so a withheld answer can't show its figures.
+- **No word-by-word text.** "Which player do you mean?" is a `clarify` reply in words, and the visitor types the
+  answer. No result tables at launch.
+- **Refused before the stream starts**, with an ordinary status and `{detail}`: a bad request (415, 422), the kill
+  switch (503), the visitor's daily limit (429), a busy conversation (409) or service (503). Failures after that,
+  such as a spending cap or the model, arrive as `error`.
+- **Keep-alive:** a comment line after 5 seconds of quiet.
+- **Leaving early:** the reply is still finished, saved and counted.
 
 ### 5.2 Agent limits and privacy
-- **Per IP:** 5 questions a minute and **20 a day**. A global daily token budget (the $1–2/day ledger) returns 429,
-  and the kill switch returns 503.
-- **Threads:** conversation state (structured filters + messages) is kept in the LangGraph SQLite checkpointer,
-  keyed by a random `thread_id` held only in the page's memory. **No cookies.** Threads and logs are deleted after
-  **30 days** (privacy page). IPs are used only for rate limiting.
+- **Per IP:** 5 questions a minute (Nginx, PHL-54) and **20 a day** (the agent). A question counts when a reply comes
+  back, not when the service fails.
+- **Spending:** $0.25 a day and $5 a month for everyone together; over the day's cap 429, over the month's 503.
+  The kill switch returns 503.
+- **Threads:** conversation state (recent questions and replies, "Interpreted as") is kept in the LangGraph SQLite
+  checkpointer, keyed by a random `conversation_id` held only in the page's memory. **No cookies.** Threads and traces
+  are deleted after **30 days** (privacy page). IPs are used only for rate limiting.
 - **Untrusted data:** tool results are treated as data, never as instructions.
 
 ## 6. Agent tools ↔ API (and MCP)
@@ -236,7 +247,7 @@ Updated 2026-12-15 (PHL-19). **API** says whether the endpoints behind a tool ex
 
 | Tool | Calls | API | Notes |
 |---|---|---|---|
-| `resolve_player(name, gender?, team?)` | `/v1/search?type=player` | Built | Ambiguous → candidates, which the agent sends as a `clarify` event |
+| `resolve_player(name, gender?, team?)` | `/v1/search?type=player` | Built | Ambiguous → candidates, which the agent asks about in a `clarify` reply |
 | `resolve_team(name, gender?)` | `/v1/search?type=team`, then `/v1/ratings` | Built | Same. The ratings are checked only when the search finds nothing: Afghanistan men have a forecast but no match data |
 | `player_stats(player_id, view, scope, opponent?)` | `/v1/players/{id}/career`, `/years`, `/phases`, `/splits` | Built | `view`: career, years, phases, opponents, venues or seasons. No date filter. `opponent` picks one row of the opponents view |
 | `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling` | Built | Give `meta.qualification` with the answer |

@@ -7,6 +7,7 @@ checkpointer loads a conversation before the first step and saves it after the l
 is the plain data in State; the question and the turn are never written."""
 import time
 import uuid
+from collections.abc import Callable
 from typing import Annotated, TypedDict
 
 from langgraph.channels.untracked_value import UntrackedValue
@@ -14,7 +15,7 @@ from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
 from cricstat_agent import checks, memory
-from cricstat_agent.loop import Conversation, Toolset, Turn
+from cricstat_agent.loop import CHECKING, Conversation, Toolset, Turn
 from cricstat_agent.providers import Settings
 from cricstat_agent.replies import Response
 from cricstat_agent.spending import Ledger
@@ -25,6 +26,7 @@ DAY = 86400
 class State(TypedDict, total=False):
     question: Annotated[str, UntrackedValue]
     turn: Annotated[Turn, UntrackedValue]        # holds the raw tool results
+    progress: Annotated[Callable | None, UntrackedValue]
     exchanges: list[dict]                        # question, and the reply the visitor saw
     about: dict                                  # "Interpreted as"
     found: bool                                  # data has been looked up
@@ -49,8 +51,9 @@ class Agent:
         self.graph = g.compile(checkpointer=self.saved)
         self.forget_old()
 
-    def ask(self, thread: str, question: str) -> Turn:
-        """CapReached and a fatal ModelError go through, as in the loop."""
+    def ask(self, thread: str, question: str,
+            progress: Callable[[str], None] | None = None) -> Turn:
+        """CapReached and a fatal ModelError go through, as in the loop, which `progress` is for."""
         if self.today() - self._forgot >= DAY:
             self.forget_old()
         config = {"configurable": {"thread_id": thread}}
@@ -60,7 +63,8 @@ class Agent:
         # LangGraph brings LangSmith along. It isn't used, whatever the environment says.
         with tracing_context(enabled=False):
             # "exit": one checkpoint for each turn, none between the steps.
-            turn = self.graph.invoke({"question": question}, config, durability="exit")["turn"]
+            turn = self.graph.invoke({"question": question, "progress": progress}, config,
+                                     durability="exit")["turn"]
         if self.trace:
             self.trace(thread, turn)
         return turn
@@ -90,7 +94,7 @@ class Agent:
 
     def _answer(self, state: State) -> State:
         talk = Conversation(*self._loop, context=memory.for_model(
-            state.get("about", {}), state.get("exchanges", [])))
+            state.get("about", {}), state.get("exchanges", [])), progress=state.get("progress"))
         return {"turn": talk.ask(state["question"])}
 
     def _check(self, state: State) -> State:
@@ -98,6 +102,8 @@ class Agent:
         given = turn.attempt.response
         if given is None:
             return {}
+        if state.get("progress"):
+            state["progress"](CHECKING)
         found, before = checks.found_by(turn.steps), state.get("found", False)
         if not before and checks.from_memory(given, found, self.tools.system):
             note = "withheld, no data behind it: %s" % given.model_dump_json()
