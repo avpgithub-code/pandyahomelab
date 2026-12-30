@@ -14,11 +14,15 @@
   const say = (text) => { $("ask-status").textContent = text; };
   const show = (el) => el.scrollIntoView({ block: "nearest" });
 
+  const LOW = 3;   // this few left and the whole line is highlighted
+
   function quota(left) {
-    if (left === null || left === undefined) { $("ask-quota").textContent = "Resets at midnight UTC"; return; }
-    $("ask-quota").textContent = left
-      ? left + (left === 1 ? " question" : " questions") + " left today (resets at midnight UTC)"
-      : "No questions left today; come back after midnight UTC";
+    const el = $("ask-quota"), known = left !== null && left !== undefined;
+    el.classList.toggle("ask-low", known && left <= LOW);
+    if (!known) { el.textContent = "Resets at midnight UTC"; return; }
+    if (!left) { el.textContent = "No questions left today; come back after midnight UTC"; return; }
+    el.replaceChildren(h("strong", { class: "ask-left" }, String(left)),
+      (left === 1 ? " question" : " questions") + " left today (resets at midnight UTC)");
   }
 
   /* What to tell the visitor about a request that got no reply. The agent says why in {detail}; Nginx's and
