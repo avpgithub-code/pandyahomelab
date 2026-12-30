@@ -7,6 +7,8 @@
 - The note about earlier turns says that a name alone asks the last question again (PHL-50).
 
 ### Added
+- Limits for a public page: a $0.25 daily spending cap, 20 questions a day for each visitor, `GET /v1/quota`,
+  `remaining_today` in each answer, and a file that switches the service off (PHL-51).
 - A private service: `POST /v1/ask` and `GET /v1/health`, a free `selftest`, a monthly spending cap, an image and
   its publish workflow, and a deploy script that rolls back (PHL-48).
 - Traces of each turn sent to Phoenix, if `PHOENIX_URL` is set (PHL-47).

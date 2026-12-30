@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_graph import says
 
+from cricstat_agent import limits
 from cricstat_agent import service as svc
 from cricstat_agent.loop import SUBMIT
 from cricstat_agent.providers import ModelError, Prices, ToolCall, Usage
@@ -47,11 +48,11 @@ def refuse(text="I only help with cricket."):
 
 @pytest.fixture
 def make(tmp_path, home, client):
-    def build(*replies, **env):
+    def build(*replies, now=limits.utc_now, **env):
         env = {"LLM_PROVIDER": "fake", "AGENT_DATA": str(tmp_path),
                "CRICSTAT_DB": str(home / "data" / "db" / "cricstat.sqlite"), **env}
         script = Script(*replies)
-        return svc.Service(env, provider=script, api_http=client), script
+        return svc.Service(env, provider=script, api_http=client, now=now), script
     return build
 
 
@@ -144,7 +145,7 @@ def test_the_monthly_limit_stops_questions_before_they_are_sent(make):
 def test_each_month_has_its_own_total(tmp_path):
     from datetime import UTC, datetime
     now = [datetime(2027, 1, 31, tzinfo=UTC)]
-    ledger = svc.MonthlyLedger(tmp_path, 1.0, lambda: now[0])
+    ledger = limits.MonthlyLedger(tmp_path, 1.0, lambda: now[0])
     prices = Prices(input=1, output=1, cache_read=1, cache_write=1)
     held = ledger.reserve(0.9)
     with pytest.raises(CapReached):
@@ -152,8 +153,8 @@ def test_each_month_has_its_own_total(tmp_path):
     now[0] = datetime(2027, 2, 1, tzinfo=UTC)
     ledger.reserve(0.9)                                  # a new month
     ledger.settle(held, Usage(input=100_000), prices)    # January's, settled in February
-    assert ledger._month("2027-01").total() == pytest.approx(0.1)
-    assert ledger._month("2027-02").total() == pytest.approx(0.9)
+    assert ledger._period("spend-2027-01").total() == pytest.approx(0.1)
+    assert ledger._period("spend-2027-02").total() == pytest.approx(0.9)
 
 
 def test_selftest_uses_the_tools_and_asks_nothing(make):

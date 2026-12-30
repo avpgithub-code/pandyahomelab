@@ -57,17 +57,31 @@ from each question, so a trace can stay a little longer than the conversation's 
 
 | Request | Gives |
 |---|---|
-| `POST /v1/ask` `{"question": "...", "conversation_id": "..."}` | `conversation_id`, `outcome`, `text`, `values`, `interpreted_as`. Leave the ID out to start a conversation. |
-| `GET /v1/health` | 200 when the settings, the statistics API and the database are there. The model isn't called. |
+| `POST /v1/ask` `{"question": "...", "conversation_id": "..."}` | `conversation_id`, `outcome`, `text`, `values`, `interpreted_as`, `remaining_today`. Leave the ID out to start a conversation. |
+| `GET /v1/quota` | `remaining_today`, `limit_today`, `resets_at` |
+| `GET /v1/health` | 200 when the settings, the statistics API and the database are there. `off` says whether the service is switched off. The model isn't called. |
 
 - Only `application/json` is taken, and only under the names `127.0.0.1`, `localhost` and `cricstat-agent`, so that a
   web page opened elsewhere can't use it through a forwarded port.
 - A question is at most 500 characters. A conversation takes one at a time (409), the service two at a time (503).
 - Spending is capped for each calendar month (UTC), $5 unless `AGENT_MONTHLY_CAP_USD` says otherwise, on top of the
-  Console workspace's own limit. The record and the conversations are in the `/data` volume.
+  Console workspace's own limit. The records and the conversations are in the `/data` volume.
 - Questions are not logged.
-- Anything on the home server, including other containers on the cricstat network, can ask questions. Visitor limits
-  and a public address are PHL-5.
+- Anything on the home server, including other containers on the cricstat network, can ask questions. A public address
+  is PHL-54.
+
+### Limits for a public page
+- **A day:** $0.25 of spending for everyone together (`AGENT_DAILY_CAP_USD`), beside the monthly cap. Over it, 429.
+- **A visitor:** 20 questions a day (`AGENT_VISITOR_DAILY`), then 429. A question counts when a reply comes back,
+  a refusal included, not when the service fails. Only requests from the web server (`AGENT_PROXY`) are counted,
+  by the address Cloudflare gives (`CF-Connecting-IP`; for IPv6 its /64). No address is stored: a hash under a
+  key made for the day, both deleted when the day is over, at the next question or start.
+- **Days** end at midnight UTC.
+- **Switching it off** takes effect at the next question, with no restart. Every question then gets 503:
+  ```
+  sudo docker exec cricstat-agent touch /data/off      # off
+  sudo docker exec cricstat-agent rm /data/off         # on again
+  ```
 
 `python -m cricstat_agent.service selftest` checks the data, a typed tool, a SQL query, the conversation file and that
 the key can use the model. It asks no question, so it costs nothing. It can't tell whether the account has credit.
