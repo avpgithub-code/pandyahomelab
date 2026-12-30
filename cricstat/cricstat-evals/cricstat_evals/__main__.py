@@ -5,9 +5,9 @@ from collections import Counter
 from pathlib import Path
 
 import httpx
-from cricstat_agent import providers
+from cricstat_agent import providers, tracing
 
-from cricstat_evals import compare, gold, runs, snapshot
+from cricstat_evals import compare, gold, live, runs, snapshot
 from cricstat_evals.cases import CASES, load
 
 
@@ -31,8 +31,11 @@ def main(argv=None) -> int:
     s.add_argument("name", help="this run's name; the same name again goes on where it stopped")
     s.add_argument("--cases", type=Path, default=CASES)
     s.add_argument("--mode", choices=runs.MODES, default="tools")
-    s.add_argument("--engine", choices=runs.ENGINES, default="loop",
-                   help="the tool loop alone, or the agent's graph around it")
+    s.add_argument("--engine", choices=(*runs.ENGINES, "service"), default="loop",
+                   help="the tool loop alone, the agent's graph around it, or the running service")
+    s.add_argument("--url", default="http://127.0.0.1:8041", help="the service")
+    s.add_argument("--phoenix", default="http://127.0.0.1:8042", help="the service's traces")
+    s.add_argument("--skip", action="append", help="leave this question out")
     s.add_argument("--core", action="store_true", help="only the core questions")
     s.add_argument("--kind", action="append", choices=["single", "conversation", "clarify",
                                                        "refusal"])
@@ -61,9 +64,17 @@ def main(argv=None) -> int:
                 agreed, len(different), len(unchecked), ", ".join(unchecked) or "-"))
             return 1 if different else 0
         elif a.cmd == "run":
-            cases = runs.choose(load(a.cases), a.core, a.kind, a.id, a.limit)
-            end = runs.run(cases, a.snapshot, a.results, a.name, providers.settings(), a.mode,
-                           a.cap, a.paid, engine=a.engine)
+            cases = runs.choose(load(a.cases), a.core, a.kind, a.id, a.limit, a.skip)
+            if a.engine == "service":
+                if a.mode != "tools":
+                    raise runs.RunError("the service has only the tools")
+                with (httpx.Client(base_url=a.url, trust_env=False) as http,
+                      tracing.client(a.phoenix, 30) as phoenix):
+                    end = live.run(cases, a.snapshot, a.results, a.name, http, phoenix, a.cap,
+                                   a.paid)
+            else:
+                end = runs.run(cases, a.snapshot, a.results, a.name, providers.settings(),
+                               a.mode, a.cap, a.paid, engine=a.engine)
             print(end)
             return 0 if end == "finished" else 3
         elif a.cmd == "traces":

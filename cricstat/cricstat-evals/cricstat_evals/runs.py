@@ -36,18 +36,24 @@ class RunError(Exception):
 
 
 def choose(cases: list[Case], core: bool = False, kinds: list[str] | None = None,
-           ids: list[str] | None = None, limit: int | None = None) -> list[Case]:
+           ids: list[str] | None = None, limit: int | None = None,
+           skip: list[str] | None = None) -> list[Case]:
     """`limit` takes questions spread evenly over the list, so that every topic is in it."""
-    unknown = set(ids or ()) - {c.id for c in cases}
+    unknown = {*(ids or ()), *(skip or ())} - {c.id for c in cases}
     if unknown:
         raise RunError("no such question: %s" % ", ".join(sorted(unknown)))
     out = [c for c in cases if (c.core or not core) and (not kinds or c.kind in kinds)
-           and (not ids or c.id in ids)]
+           and (not ids or c.id in ids) and c.id not in (skip or ())]
     if limit and limit < len(out):
         out = [out[i * len(out) // limit] for i in range(limit)]
     if not out:
         raise RunError("no questions chosen")
     return out
+
+
+def check_name(name: str) -> None:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,79}", name):
+        raise RunError("a run's name has only small letters, digits, dots and dashes")
 
 
 def _digest(data) -> str:
@@ -118,8 +124,7 @@ def run(cases: list[Case], folder: Path, results: Path, name: str, s: Settings, 
         raise RunError("mode must be one of: %s" % ", ".join(MODES))
     if engine not in ENGINES:
         raise RunError("engine must be one of: %s" % ", ".join(ENGINES))
-    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,79}", name):
-        raise RunError("a run's name has only small letters, digits, dots and dashes")
+    check_name(name)
     if s.paid and not (paid and cap and cap > 0):
         raise SettingsError("%s costs money: give --paid and --cap <dollars in total>" % s.model)
     results = Path(results)
@@ -138,37 +143,44 @@ def run(cases: list[Case], folder: Path, results: Path, name: str, s: Settings, 
         agent = Agent(provider, s, tools, ledger) if engine == "graph" else None
         with _opened(out, describe(cases, s, mode, tools, folder, engine)):
             whole_lines(out / "spans.jsonl")
-            done, failed = finished(out), 0
-            for n, case in enumerate(cases, 1):
-                if case.id in done:
-                    continue
-                try:
-                    talk = (agent.conversation() if agent
-                            else Conversation(provider, s, tools, ledger))
-                    turns = ask(case, talk)
-                except CapReached as e:
-                    return "stopped at the spending cap: %s" % e
-                except ModelError as e:
-                    return "stopped: the provider refused: %s" % e
-                given = marks(case, golds[case.id], [t.attempt for t in turns])
-                whole = mark_case(given)
-                trace = uuid.uuid4().hex
-                append(out / "spans.jsonl", *spans(case, turns, given, trace, s))
-                append(out / "results.jsonl", {
-                    "case": case.id, "trace": trace, "verdict": whole.verdict,
-                    "reasons": whole.reasons,
-                    "usd": sum(t.usd for t in turns),
-                    "turns": [{**t.model_dump(exclude={"steps"}), "mark": m.model_dump(),
-                               "tools": [x["name"] for x in t.steps if x["kind"] == "tool"]}
-                              for t, m in zip(turns, given, strict=True)]})
-                say("%d/%d %-30s %-10s %5.1f s%s  %s" % (
-                    n, len(cases), case.id, whole.verdict, sum(t.seconds for t in turns),
-                    "  $%.4f" % sum(t.usd for t in turns) if s.paid else "",
-                    "; ".join(whole.reasons)[:160]))
-                failed = failed + 1 if turns[-1].attempt.status == "error" else 0
-                if failed == IN_A_ROW:
-                    return "stopped: %d questions in a row failed outside the model: %s" % (
-                        failed, turns[-1].attempt.detail)
+            return ask_all(cases, golds, out, s,
+                           agent.conversation if agent
+                           else lambda: Conversation(provider, s, tools, ledger), say)
+
+
+def ask_all(cases: list[Case], golds: dict[str, list[Gold]], out: Path, s: Settings,
+            conversation, say) -> str:
+    """Every question not yet answered in `out`, each in a new conversation of its own."""
+    done, failed = finished(out), 0
+    for n, case in enumerate(cases, 1):
+        if case.id in done:
+            continue
+        try:
+            turns = ask(case, conversation())
+        except CapReached as e:
+            return "stopped at the spending cap: %s" % e
+        except ModelError as e:
+            return "stopped: the provider refused: %s" % e
+        given = marks(case, golds[case.id], [t.attempt for t in turns])
+        whole = mark_case(given)
+        trace = uuid.uuid4().hex
+        if all(getattr(t, "traced", True) for t in turns):   # or the report would misjudge it
+            append(out / "spans.jsonl", *spans(case, turns, given, trace, s))
+        append(out / "results.jsonl", {
+            "case": case.id, "trace": trace, "verdict": whole.verdict,
+            "reasons": whole.reasons,
+            "usd": sum(t.usd for t in turns),
+            "turns": [{**t.model_dump(exclude={"steps"}), "mark": m.model_dump(),
+                       "tools": [x["name"] for x in t.steps if x["kind"] == "tool"]}
+                      for t, m in zip(turns, given, strict=True)]})
+        say("%d/%d %-30s %-10s %5.1f s%s  %s" % (
+            n, len(cases), case.id, whole.verdict, sum(t.seconds for t in turns),
+            "  $%.4f" % sum(t.usd for t in turns) if s.paid else "",
+            "; ".join(whole.reasons)[:160]))
+        failed = failed + 1 if turns[-1].attempt.status == "error" else 0
+        if failed == IN_A_ROW:
+            return "stopped: %d questions in a row failed outside the model: %s" % (
+                failed, turns[-1].attempt.detail)
     return "finished"
 
 
@@ -256,13 +268,17 @@ def report(cases: list[Case], folder: Path, out: Path) -> str:
     if turns:
         lines.append("time per turn: %.1f s typical, %.1f s longest; reminded %d times" % (
             seconds[len(seconds) // 2], seconds[-1], sum(t["reminded"] for t in turns)))
+    waited = sorted(t["waited"] for t in turns if "waited" in t)
+    if waited:
+        lines.append("waited for the service: %.1f s typical, %.1f s longest" % (
+            waited[len(waited) // 2], waited[-1]))
     typed = sum(bool(t["attempt"].get("as_text")) for t in turns)
     lines.append("written as plain text, not by tool call (counted as answers): %d of %d turns"
                  % (typed, len(turns)))
     hidden = [i for i, m in given.items() if m.notes]
     lines.append("right by the visible text, hidden values off (counted as right): %s" % (
         "%d: %s" % (len(hidden), ", ".join(hidden)) if hidden else "none"))
-    if about.get("engine") == "graph":
+    if about.get("engine") in ("graph", "service"):
         held = [i for i, r in saved.items() if any(
             n.startswith("withheld") for t in r["turns"] for n in t.get("notes", []))]
         lines.append("agent graph; replies withheld for having no data: %s" % (

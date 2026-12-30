@@ -1,6 +1,8 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- `run --engine service` scores the running agent service over HTTP, with tool results and cost read from its Phoenix
+  project. `run --skip` leaves a question out (PHL-49).
 - `traces` loads the saved traces into Phoenix. The code that makes them moved to `cricstat-agent` (PHL-47).
 - The fake model reads earlier questions from the agent's memory note; scores are unchanged (PHL-46).
 - `run --engine graph` scores the agent's graph. The loop, providers, spending cap, instructions and typed tools moved

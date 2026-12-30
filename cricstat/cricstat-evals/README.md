@@ -95,13 +95,27 @@ Settings choose the model; no code changes (ADR-023).
 
 `--engine graph` asks the questions through the [agent](../cricstat-agent/README.md) instead of the tool loop alone
 (the default, `loop`); `report` then lists any replies the agent withheld.
-`--core`, `--kind`, `--id` and `--limit` choose questions. `--mode` is how the model answers:
+`--core`, `--kind`, `--id`, `--limit` and `--skip` choose questions. `--mode` is how the model answers:
 - `tools`: the ten tools plus `run_sql`, at most 12 requests a turn.
 - `sql`: the baseline. It sees every table and writes one query per turn. The query runs read-only on the frozen data,
   in its own process with limits. Never give visitors this one.
 
 Each turn ends with a `submit_answer` call. A model that forgets gets one reminder, which is counted.
 So does one whose output LM Studio can't read, which gpt-oss-20b often does ("does not match the expected … format").
+
+**The running service.** `--engine service` sends each question to the agent's `POST /v1/ask` (`--url`), one at a time,
+and marks the reply. No `LLM_*` setting or key is needed: the service has its own. Tool results, tokens and cost are
+read from its Phoenix project (`--phoenix`).
+```
+python -m cricstat_evals run <snapshot> <results> <name> --engine service --paid --cap <dollars in total>
+```
+- Take the snapshot from the data the service is answering from. The run stops if the data date or build differs.
+  The forecast has no build of its own to check: compare `forecast.sqlite` with the snapshot's checksum afterwards.
+- Each turn counts $0.02 against the cap until its trace gives the real cost. A turn without a trace keeps the $0.02,
+  and `report` lists its question as not checked for data.
+- The questions and replies stay in the service's Phoenix project and conversation memory, 30 days, and count against
+  its monthly cap.
+- `report` also shows how long the runner waited for each reply.
 
 **The spending cap.** A paid model needs `--paid` and `--cap <dollars>`. The cap is on the total of every run in the
 results folder (`spend.jsonl`), so always use the same folder. Before each request the most it could cost is counted,
