@@ -8,6 +8,7 @@ Every number comes from `/cricket/api` (cricstat-api, F5) in the browser; nothin
 | Hub | `/cricket/` | `assets/hub.js` |
 | Players (search + profile) | `/cricket/players/`, `/cricket/players/<name>-<8-hex id>/` | `assets/players.js` |
 | Countries | `/cricket/countries/`, `/cricket/countries/<team-slug>/` | `assets/countries.js` |
+| Ask the Analyst (not linked yet, `noindex`) | `/cricket/ask/`; its API is `/cricket/ask/api/` (agent, F5 §5) | `assets/ask.js` |
 | Data & licences (F8) | `/cricket/licences/` | — |
 
 - Design: the approved F2 wireframes (India blue `#1347A3`, saffron `#FF9933`), system fonts (no third-party fonts).

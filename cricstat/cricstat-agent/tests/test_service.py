@@ -174,3 +174,20 @@ def test_the_files_are_for_the_service_only(tmp_path):
                           capture_output=True, text=True, cwd=CRICSTAT / "cricstat-agent")
     assert done.returncode == 1 and "statistics service" in done.stderr
     assert (tmp_path / "memory.sqlite").stat().st_mode & 0o077 == 0
+
+
+def test_a_predictor_reply_says_so_and_so_does_a_follow_up_without_a_look_up(make):
+    looked = says(ToolCall("t", "predictor_info", {}))
+    given = {"outcome": "answer", "values": [], "text": "India are one of the favourites."}
+    service, _ = make(looked, says(ToolCall("s", SUBMIT, given)),
+                      says(ToolCall("s", SUBMIT, given)), refuse())
+    built = service.toolset
+    # The fixture data has no forecast, so the look-up is answered here.
+    service.toolset = lambda as_of: built(as_of)._replace(
+        call=lambda name, args: ('{"status":"ok","data":{}}', False))
+    _, http = web(service)
+    first = http.post("/v1/ask", json={"question": "Will India win?"}).json()
+    assert (first["outcome"], first["forecast"]) == ("answer", True)
+    same = {"conversation_id": first["conversation_id"]}
+    assert http.post("/v1/ask", json={"question": "Sure?", **same}).json()["forecast"] is True
+    assert http.post("/v1/ask", json={"question": "Bet?", **same}).json()["forecast"] is False

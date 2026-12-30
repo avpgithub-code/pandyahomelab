@@ -88,6 +88,7 @@ class Turn(BaseModel):
     reminded: bool = False
     notes: list[str] = []          # what the agent's checks found
     about: str = ""              # "Interpreted as", from the agent's memory
+    forecast: bool = False       # the reply's figures are the predictor's estimates
     model: str = ""              # as the provider names it
     steps: list[dict[str, Any]] = []
 

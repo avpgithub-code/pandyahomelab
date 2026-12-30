@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask the Analyst — cricket questions answered from data | cricstat</title>
+<meta name="description" content="Ask about players, teams, venues and the 2027 ODI World Cup forecast in plain English. An AI model answers from cricstat's ball-by-ball data.">
+<meta name="theme-color" content="#0d0f14">
+<link rel="canonical" href="https://pandyahomelab.com/cricket/ask/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="pandyaHomeLab">
+<meta property="og:title" content="Ask the Analyst — cricket questions answered from data | cricstat">
+<meta property="og:description" content="Ask about players, teams, venues and the 2027 ODI World Cup forecast in plain English. An AI model answers from cricstat's ball-by-ball data.">
+<meta property="og:url" content="https://pandyahomelab.com/cricket/ask/">
+<meta property="og:image" content="https://pandyahomelab.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/cricket/assets/cricstat.css?v=125">
+<meta name="robots" content="noindex">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="cricstat">
+  <a class="brand" href="/">pandya<em>HomeLab</em><span class="sep">/</span><span class="cs"><i class="cs-sr">cricstat</i><i class="cs-w" aria-hidden="true"><i data-t="cr"></i><i class="cs-i" data-t="ı"></i><i data-t="c"></i><b data-t="stat"></b></i></span></a>
+  <ul class="nav-links">
+    <li><a href="/cricket/">Overview</a></li>
+    <li><a href="/cricket/countries/">Countries</a></li>
+    <li><a href="/cricket/players/">Players</a></li>
+    <li><a href="/cricket/predictor/">ODI WC 2027</a></li>
+    <li><a href="/cricket/ask/" aria-current="page">Ask</a></li>
+    <li><a href="/cricket/methodology/">Methodology</a></li>
+    <li><a href="/cricket/licences/">Licences</a></li>
+  </ul>
+  <a class="about-trigger" href="/cricket/about/" data-about><span aria-hidden="true">ⓘ</span> About cricstat</a>
+</nav>
+<main id="main" class="page-top">
+<section class="section" aria-labelledby="ask-title"><div class="wrap ask">
+  <div class="ask-main">
+    <h1 id="ask-title" class="section-title">Ask the Analyst</h1>
+    <p class="section-desc">Ask about cricket in plain English. An AI model looks up cricstat's ball-by-ball data and answers from what it finds.</p>
+    <ol id="ask-log" class="ask-log" aria-label="Your questions and the replies"></ol>
+    <p id="ask-status" class="cs-sr" role="status"></p>
+    <noscript><p class="card">Ask the Analyst needs JavaScript.</p></noscript>
+    <form id="ask-form" class="card ask-form">
+      <label for="ask-q">Your question</label>
+      <textarea id="ask-q" rows="3" maxlength="500" required placeholder="Ask about players, teams, venues, formats or the World Cup forecast"></textarea>
+      <div class="ask-row">
+        <span class="tiny muted"><span id="ask-count">0</span>/500 · <span id="ask-quota">Checking today's limit…</span></span>
+        <span class="ask-buttons"><button type="button" class="btn" id="ask-new" hidden>New conversation</button>
+        <button type="submit" class="btn pri" id="ask-send">Ask</button></span>
+      </div>
+    </form>
+    <p class="tiny muted">AI answers can be wrong. Not betting advice. Questions are processed by Anthropic and kept for 30 days: see <a href="/privacy/">Privacy</a>. Please don't enter personal information.</p>
+  </div>
+  <aside class="ask-side">
+    <div class="card"><h2>Try asking</h2>
+      <div class="ask-try">
+        <button type="button" class="btn">Most ODI hundreds by women since 2015</button>
+        <button type="button" class="btn">India vs Australia in men's ODIs since 2015</button>
+        <button type="button" class="btn">What are India's chances of winning the 2027 World Cup?</button>
+        <button type="button" class="btn">Best death-overs economy in men's T20Is</button>
+      </div>
+    </div>
+    <div class="card small"><h2>About this agent</h2>
+      <p class="dim">Model: Claude Haiku 5.5, by Anthropic.</p>
+      <p class="dim">It answers from cricstat's data and declines other questions. <span id="ask-asof"></span></p>
+      <p class="dim">There are limits on how many questions can be asked each day.</p>
+    </div>
+  </aside>
+</div></section>
+</main>
+<footer class="site-foot">
+  <p>Match data from Cricsheet (cricsheet.org), used under the Open Data Commons Attribution License 1.0.</p>
+  <p>Not affiliated with or endorsed by Cricsheet, the ICC or any cricket board. Statistics are derived from the source data and may differ from official records.</p>
+  <p><a href="/cricket/licences/">Data &amp; licences</a> · <a href="/privacy/">Privacy</a> · <a href="/cricket/about/">How cricstat was built</a> · <a href="/">pandyaHomeLab</a> · Built by <a href="/">Archit Pandya</a></p>
+</footer>
+<script src="/cricket/assets/flags.js?v=125"></script>
+<script src="/cricket/assets/cricstat.js?v=125"></script>
+<script src="/cricket/assets/about.js?v=125"></script>
+<script src="/cricket/assets/ask.js?v=125"></script>
+<script src="/feedback-widget.js"></script>
+</body>
+</html>

@@ -57,7 +57,7 @@ from each question, so a trace can stay a little longer than the conversation's 
 
 | Request | Gives |
 |---|---|
-| `POST /v1/ask` `{"question": "...", "conversation_id": "..."}` | `conversation_id`, `outcome`, `text`, `values`, `interpreted_as`, `remaining_today`. Leave the ID out to start a conversation. |
+| `POST /v1/ask` `{"question": "...", "conversation_id": "..."}` | `conversation_id`, `outcome`, `text`, `values`, `interpreted_as`, `forecast` (the figures are the predictor's), `remaining_today`. Leave the ID out to start a conversation. |
 | `POST /v1/ask/stream`, the same body | Server-Sent Events: `progress` steps in fixed words, then `answer` (as above) or `error` ([F5 §5.1](../docs/F5-api-contract.md)) |
 | `GET /v1/quota` | `remaining_today`, `limit_today`, `resets_at` |
 | `GET /v1/health` | 200 when the settings, the statistics API and the database are there. `off` says whether the service is switched off. The model isn't called. |
