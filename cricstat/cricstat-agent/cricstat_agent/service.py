@@ -163,6 +163,7 @@ class Answer(NamedTuple):
     text: str
     values: list[str]
     interpreted_as: str
+    forecast: bool                       # the page then says it is an estimate, not a tip
     remaining_today: int | None          # None: not a visitor, so not limited
 
 
@@ -197,7 +198,8 @@ def answer(service: Service, busy: Busy, q: Question, who: str | None = None,
                             % service.visitors.limit, until_tomorrow(service)) from None
     log.info("answered: %s, %.1f s, $%.4f", given.outcome, turn.seconds, turn.usd)
     left = None if who is None else service.visitors.left(who)
-    return Answer(conversation, given.outcome, given.text, given.values, turn.about, left)
+    return Answer(conversation, given.outcome, given.text, given.values, turn.about,
+                  turn.forecast, left)
 
 
 def event(name: str, data: dict) -> str:

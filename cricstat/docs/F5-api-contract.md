@@ -222,12 +222,14 @@ JSON). `/v1/ask` and `/v1/health` are not public.
 | Event | Payload | UI |
 |---|---|---|
 | `progress` | `{text}`, one of the fixed lines below | The current step |
-| `answer` | `{conversation_id, outcome, text, values, interpreted_as, remaining_today}`; `outcome` is `answer`, `clarify` or `refusal` | The reply, whole; the stream ends |
+| `answer` | `{conversation_id, outcome, text, values, interpreted_as, forecast, remaining_today}`; `outcome` is `answer`, `clarify` or `refusal` | The reply, whole; the stream ends |
 | `error` | `{status, detail, retry_after}` | The message; the stream ends |
 
 - **Progress lines:** "Reading your question", "Looking up the player", "Looking up the team", "Getting the statistics",
   "Checking the answer". The same line isn't sent twice in a row. No name, argument, tool result or model text is sent
   before the reply has been checked, so a withheld answer can't show its figures.
+- **`forecast`** is true when the reply's figures came from the World Cup predictor (the forecast or predictor tools,
+  or a follow-up with nothing new looked up). The page then adds its own betting label; the model doesn't write it.
 - **No word-by-word text.** "Which player do you mean?" is a `clarify` reply in words, and the visitor types the
   answer. No result tables at launch.
 - **Refused before the stream starts**, with an ordinary status and `{detail}`: a bad request (415, 422), the kill

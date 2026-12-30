@@ -123,13 +123,21 @@ class Agent:
         turn, about = state["turn"], state.get("about", {})
         out: State = {"started": state.get("started") or self.today()}
         given = turn.attempt.response
+        forecast = False
         if turn.attempt.status == "ok" and given:
             about = memory.interpreted(about, turn.steps)
-            exchange = {"question": state["question"], **given.model_dump()}
+            earlier = state.get("exchanges", [])
+            # With nothing looked up, a reply can only repeat what the last one said.
+            forecast = memory.from_predictor(turn.steps) or bool(
+                not checks.found_by(turn.steps) and earlier and earlier[-1].get("forecast"))
+            exchange = {"question": state["question"], "forecast": forecast, **given.model_dump()}
             out |= {"about": about,
                     "exchanges": [*state.get("exchanges", []), exchange][-memory.KEEP:],
                     "found": state.get("found", False) or bool(checks.found_by(turn.steps))}
-        out["turn"] = turn.model_copy(update={"about": memory.shown(about)})
+        # A label for figures: a clarification or a refusal gives none.
+        out["turn"] = turn.model_copy(update={
+            "about": memory.shown(about),
+            "forecast": forecast and given.outcome == "answer"})
         return out
 
 

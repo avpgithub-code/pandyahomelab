@@ -13,15 +13,23 @@ Mirrors what Nginx will do, without touching the live site:
   /cricket/...                → cricstat/tools/staging/web/... (else cricstat/web/...)
   /, /privacy/, /sitemap.xml, /feedback-widget.js → the STAGED copies in cricstat/tools/staging/ (not the live files)
   /admin-preview/cricket/     → a static snapshot of /admin/cricket rendered from local templates
+  /cricket/ask/api/...        → canned replies, so the Ask page can be tried without a paid question. The
+                                question picks the reply: "which" (a clarification), "bet" (a refusal),
+                                "forecast" (with the estimate label), "limit" (the daily limit), "fast"
+                                (Nginx's 429 page), "fail" (an error mid-stream), "drop" (cut off)
+                                With CRICSTAT_AGENT=http://127.0.0.1:8041 the running agent answers
+                                instead: real questions, which cost money
   /feedback/...               → 204 (the widget's endpoints are not needed for a preview)
   anything else               → website/ (vendor scripts, og image, …)
 Binds to 127.0.0.1 only: open it from your laptop through VS Code's port forwarding (Ports panel).
 """
 import http.server
+import json
 import mimetypes
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -36,6 +44,7 @@ STAGED = {"/": "homepage.html", "/index.html": "homepage.html", "/privacy/": "pr
           "/sitemap.xml": "sitemap.xml", "/robots.txt": "robots.txt",
           "/admin-preview/cricket/": "admin-cricket.html",   # static snapshot, not the live admin
           "/feedback-widget.js": "feedback-widget.js"}        # staged widget (website/ is live)
+AGENT = os.environ.get("CRICSTAT_AGENT")     # unset: canned Ask replies
 PHOTOS = os.environ.get("CRICSTAT_PHOTO_DIR", os.path.join(ROOT, "cricstat", "data", "photos"))
 PHOTO = re.compile(r"^/cricket/photos/([0-9a-f]{16}\.(?:jpg|png|webp))$")
 DYNAMIC = re.compile(r"^/cricket/(players|countries)/[a-z0-9-]+/$")
@@ -50,6 +59,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(204)
             self.end_headers()
             return None
+        if path == "/cricket/ask/api/v1/quota":
+            if AGENT:
+                return self.agent("/v1/quota")
+            return self.json(200, {"remaining_today": 20, "limit_today": 20})
         if path == "/cricket":
             return self.redirect("/cricket/")
         if path in STAGED:
@@ -67,6 +80,69 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.startswith("/cricket/"):
             return self.file(self.safe(WEB, path[len("/cricket/"):]))
         return self.file(self.safe(SITE, path.lstrip("/")))
+
+    def do_POST(self):
+        if self.path != "/cricket/ask/api/v1/ask/stream":
+            return self.send_error(404)
+        sent = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if AGENT:
+            return self.agent("/v1/ask/stream", sent)
+        asked = json.loads(sent)["question"].lower()
+        if "fast" in asked:
+            return self.send_error(429)
+        if "limit" in asked:
+            return self.json(429, {"detail": "You have asked today's 20 questions; please come back tomorrow."})
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        for step in ("Reading your question", "Looking up the team", "Getting the statistics",
+                     "Checking the answer"):
+            self.event("progress", {"text": step})
+            time.sleep(0.8)
+        if "drop" in asked:
+            return None
+        if "fail" in asked:
+            return self.event("error", {"status": 502, "detail": "No answer came back; please ask again."})
+        outcome = "clarify" if "which" in asked else "refusal" if "bet" in asked else "answer"
+        text = {"clarify": "Which player do you mean: Rohit Sharma (India) or Rohit Paudel (Nepal)?",
+                "refusal": "This is a site for cricket lovers, not a betting site.",
+                "answer": "A made-up preview reply: no statistics were looked up."}[outcome]
+        return self.event("answer", {
+            "conversation_id": "0" * 32, "outcome": outcome, "text": text, "values": [],
+            "interpreted_as": "" if outcome == "refusal" else "India (men) · ODI",
+            "forecast": "forecast" in asked, "remaining_today": 19})
+
+    def agent(self, path, body=None):
+        """The running agent's reply, passed on as it arrives. The visitor's Content-Type goes with
+        it: the agent takes only JSON, so another website can't post a question through here."""
+        headers = {"Content-Type": self.headers.get("Content-Type") or ""} if body else {}
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(AGENT + path, body, headers), timeout=60)
+        except urllib.error.HTTPError as e:
+            r = e
+        except OSError:
+            return self.send_error(502)
+        with r:
+            self.send_response(r.getcode())
+            self.send_header("Content-Type", r.headers.get("Content-Type") or "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            while chunk := r.read1(4096):
+                self.wfile.write(chunk)
+                self.wfile.flush()
+
+    def event(self, name, data):
+        self.wfile.write(("event: %s\ndata: %s\n\n" % (name, json.dumps(data))).encode())
+        self.wfile.flush()
+
+    def json(self, status, data):
+        body = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def safe(self, base, rel):
         full = os.path.realpath(os.path.join(base, rel))

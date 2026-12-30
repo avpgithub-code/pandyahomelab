@@ -18,6 +18,7 @@ EARLIER = ("Earlier in this conversation, for context. The replies were given to
            "ask what they want to know.")
 SCOPED = ("player_stats", "leaderboard", "team_record")
 TEAM_TOOLS = ("team_record", "forecast", "team_rating", "fixtures")
+PREDICTOR = ("forecast", "predictor_info")    # a reply from these is labelled an estimate
 # Scopes as a visitor reads them. League slugs are cricstat-tools' LEAGUE_SLUGS.
 SCOPES = {"TEST": "Test", "ALL": "all matches", "LEAGUES": "all leagues", "ipl": "IPL",
           "wpl": "WPL", "bbl": "BBL", "wbbl": "WBBL", "psl": "PSL", "cpl": "CPL", "sa20": "SA20",
@@ -90,6 +91,12 @@ def interpreted(before: dict, steps: list[dict]) -> dict:
     if _once(sides):
         out["sides"] = _once(sides)
     return out
+
+
+def from_predictor(steps: list[dict]) -> bool:
+    """Whether any of this turn's figures came from the World Cup predictor."""
+    return any(s.get("kind") == "tool" and s["name"] in PREDICTOR and not s["failed"]
+               and json.loads(s["result"]).get("status") == "ok" for s in steps)
 
 
 def _fits(name: str, searched: str) -> bool:

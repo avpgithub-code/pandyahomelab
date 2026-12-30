@@ -21,7 +21,7 @@ else:
     WEB = os.path.join(CRICSTAT, "tools", "staging", "web")
     if not os.path.isdir(WEB):
         shutil.copytree(os.path.join(CRICSTAT, "web"), WEB)
-V = "124"
+V = "125"
 # P1.6 ships in two parts: False = the approved non-predictor pages only (nav "ODI WC 2027 soon", no predictor page,
 # no model numbers on the map, no predictor rows on the licences page). True at the full P1.6 deploy.
 PREDICTOR_LIVE = os.environ.get("CRICSTAT_PREDICTOR_LIVE", "1") == "1"   # live since the P1.6 launch; CRICSTAT_PREDICTOR_LIVE=0 builds the old partial set
@@ -53,7 +53,7 @@ HEAD = '''<!DOCTYPE html>
     <li><a href="/cricket/countries/"{c_countries}>Countries</a></li>
     <li><a href="/cricket/players/"{c_players}>Players</a></li>
     {nav_predictor}
-    <li><span class="soon" title="Coming in a later phase">Ask <span class="soon-tag">soon</span></span></li>
+    {nav_ask}
     {nav_method}
     <li><a href="/cricket/licences/"{c_licences}>Licences</a></li>
   </ul>
@@ -76,12 +76,15 @@ FOOT = '''</main>
 </html>
 '''
 def page(rel, path, title, desc, cur, body, scripts, og_type="website", extra_head="", og_image=SITE + "/og-image.png"):
-    c = {k: "" for k in ("c_hub", "c_countries", "c_players", "c_licences", "c_about", "c_predictor", "c_method")}
+    c = {k: "" for k in ("c_hub", "c_countries", "c_players", "c_licences", "c_about", "c_predictor", "c_method", "c_ask")}
     c["c_" + cur] = ' aria-current="page"'
     c["nav_method"] = ('<li><a href="/cricket/methodology/"%s>Methodology</a></li>' % c["c_method"] if PREDICTOR_LIVE else
                        '<li><span class="soon" title="Coming in a later phase">Methodology <span class="soon-tag">soon</span></span></li>')
     c["nav_predictor"] = ('<li><a href="/cricket/predictor/"%s>ODI WC 2027</a></li>' % c["c_predictor"] if PREDICTOR_LIVE else
                           '<li><span class="soon" title="Coming in a later phase">ODI WC 2027 <span class="soon-tag">soon</span></span></li>')
+    # Not linked until Ask the Analyst goes live (PHL-57): only its own page shows it as a link.
+    c["nav_ask"] = ('<li><a href="/cricket/ask/" aria-current="page">Ask</a></li>' if c["c_ask"] else
+                    '<li><span class="soon" title="Coming in a later phase">Ask <span class="soon-tag">soon</span></span></li>')
     html = HEAD.format(title=title, desc=desc, path=path, v=V, og_type=og_type, extra_head=extra_head, og_image=og_image, **c) + body + FOOT.format(
         v=V, scripts="\n".join('<script src="%s"></script>' % s for s in scripts))
     os.makedirs(os.path.dirname(os.path.join(WEB, rel)) or WEB, exist_ok=True)
@@ -479,6 +482,47 @@ LIC = '''<header class="hero left"><div class="wrap">
   </div>
 </div></section>
 '''
+# ── Ask the Analyst (PHL-55). The script is assets/ask.js; the API is Nginx's /cricket/ask/api/.
+ASK = '''<section class="section" aria-labelledby="ask-title"><div class="wrap ask">
+  <div class="ask-main">
+    <h1 id="ask-title" class="section-title">Ask the Analyst</h1>
+    <p class="section-desc">Ask about cricket in plain English. An AI model looks up cricstat's ball-by-ball data and answers from what it finds.</p>
+    <ol id="ask-log" class="ask-log" aria-label="Your questions and the replies"></ol>
+    <p id="ask-status" class="cs-sr" role="status"></p>
+    <noscript><p class="card">Ask the Analyst needs JavaScript.</p></noscript>
+    <form id="ask-form" class="card ask-form">
+      <label for="ask-q">Your question</label>
+      <textarea id="ask-q" rows="3" maxlength="500" required placeholder="Ask about players, teams, venues, formats or the World Cup forecast"></textarea>
+      <div class="ask-row">
+        <span class="tiny muted"><span id="ask-count">0</span>/500 · <span id="ask-quota">Checking today's limit…</span></span>
+        <span class="ask-buttons"><button type="button" class="btn" id="ask-new" hidden>New conversation</button>
+        <button type="submit" class="btn pri" id="ask-send">Ask</button></span>
+      </div>
+    </form>
+    <p class="tiny muted">AI answers can be wrong. Not betting advice. Questions are processed by Anthropic and kept for 30 days: see <a href="/privacy/">Privacy</a>. Please don't enter personal information.</p>
+  </div>
+  <aside class="ask-side">
+    <div class="card"><h2>Try asking</h2>
+      <div class="ask-try">
+        <button type="button" class="btn">Most ODI hundreds by women since 2015</button>
+        <button type="button" class="btn">India vs Australia in men's ODIs since 2015</button>
+        <button type="button" class="btn">What are India's chances of winning the 2027 World Cup?</button>
+        <button type="button" class="btn">Best death-overs economy in men's T20Is</button>
+      </div>
+    </div>
+    <div class="card small"><h2>About this agent</h2>
+      <p class="dim">Model: Claude Haiku 5.5, by Anthropic.</p>
+      <p class="dim">It answers from cricstat's data and declines other questions. <span id="ask-asof"></span></p>
+      <p class="dim">There are limits on how many questions can be asked each day.</p>
+    </div>
+  </aside>
+</div></section>
+'''
+page("ask/index.html", "/cricket/ask/", "Ask the Analyst — cricket questions answered from data | cricstat",
+     "Ask about players, teams, venues and the 2027 ODI World Cup forecast in plain English. An AI model answers from cricstat's ball-by-ball data.",
+     "ask", ASK, ["/cricket/assets/ask.js?v=" + V],
+     extra_head='<meta name="robots" content="noindex">\n')    # until go-live (PHL-57)
+
 PRED_LIC_ROWS = [l for l in LIC.split("\n") if "For the ODI World Cup 2027 predictor:" in l or "Photos of the 2027 World Cup grounds" in l]
 if not PREDICTOR_LIVE:            # until the predictor page is public, the licences page doesn't describe it
     for l in PRED_LIC_ROWS:
