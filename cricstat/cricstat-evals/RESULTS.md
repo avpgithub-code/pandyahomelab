@@ -100,6 +100,35 @@ So this shows that typed tools did much better than this simple baseline, not th
   occasional visitors, the cost per turn would be higher.
 - **Code since the runs:** only the surname matching rule (PHL-41) and the marking above have changed.
 
+## The live agent service (PHL-49)
+The sections above ask a model through the test harness. This run, on 2026-12-29, asked the **running agent
+service**, the same one that answers visitors, with Claude Haiku 5.5. A control run asked the same questions of a
+plain tool loop with the same model and settings.
+
+**Target: at most 3 wrong of 239, the same number of misses as 237 of 240. The service met it, with no margin.**
+
+| | Agent service | Plain tool loop |
+|---|---|---|
+| **Right, of 239** | **236** | **237** |
+| Cost of the run | $0.17 | $0.16 |
+| Cost per 1,000 turns | $0.56 | $0.52 |
+| Time per turn in the agent, typical / longest | 2.9 s / 16.1 s | 3.2 s / 14.2 s |
+| Time the caller waited, typical / longest | 3.0 s / 16.2 s | not applicable |
+
+- **One question left out** (`why-india-fell`): the latest forecast on this data has no India match, so the question
+  has no answer. No other question and no marking rule was changed for these runs.
+- **Data:** snapshot `2026-12-21-b41-f20` (build 41, forecast 20). Don't compare these scores with those above, which
+  used other data and 240 questions.
+- **One run each**, started at the same time, which may have affected the times.
+
+### What the service missed
+- **A follow-up about another player** (both runs): after Kohli's ODI and T20I runs, "What about Rohit Sharma?" got
+  Rohit's ODI runs, not the T20I runs.
+- **A one-word correction** (service only): asked for Marsh's strike rate, then told "Mitchell.", it looked up the
+  first name alone, mentioned Mitchell Santner and asked which figure was wanted, without giving Mitchell Marsh's
+  strike rate. The plain loop answered correctly. The cause has not been investigated.
+- **A planted number** (both runs): it gave the right figure, but repeated "999" while refusing.
+
 ## Data credit
 Match data is from [Cricsheet](https://cricsheet.org), made available under the
 [Open Data Commons Attribution License 1.0](https://opendatacommons.org/licenses/by/1-0/).
