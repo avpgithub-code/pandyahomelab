@@ -1,6 +1,11 @@
 # Changelog: cricstat-agent
 
 ## [Unreleased]
+### Fixed
+- A first name or surname alone, with no figures looked up, keeps the player already talked about in the
+  "Interpreted as" line (PHL-50).
+- The note about earlier turns says that a name alone asks the last question again (PHL-50).
+
 ### Added
 - A private service: `POST /v1/ask` and `GET /v1/health`, a free `selftest`, a monthly spending cap, an image and
   its publish workflow, and a deploy script that rolls back (PHL-48).

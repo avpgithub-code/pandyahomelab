@@ -146,6 +146,20 @@ def test_a_new_player_replaces_the_old_one_and_a_namesake_check_does_not():
     assert memory.shown(about) == "Rohit Sharma · T20I"
 
 
+def test_a_first_name_alone_means_the_player_already_talked_about():
+    marsh = {"player": {"player_id": "3d8feaf8", "name": "Mitchell Marsh"}}
+    santner = {"player": {"player_id": "e4a0deae", "name": "Mitchell Santner"}}
+    about = memory.interpreted({}, [step("resolve_player", {"name": "Marsh"}, marsh),
+                                    stats("3d8feaf8", scope="T20I")])
+    again = step("resolve_player", {"name": "Mitchell"}, santner)
+    assert memory.shown(memory.interpreted(about, [again])) == "Mitchell Marsh · T20I"
+    # Figures fetched, a team given or another name: the new player is meant.
+    for steps in ([again, stats("e4a0deae", scope="T20I")],
+                  [step("resolve_player", {"name": "Mitchell", "team": "New Zealand"}, santner)],
+                  [step("resolve_player", {"name": "Santner"}, santner)]):
+        assert memory.shown(memory.interpreted(about, steps)).startswith("Mitchell Santner")
+
+
 def test_teams_say_which_side_and_failed_calls_count_for_nothing():
     about = memory.interpreted({}, [
         step("team_record", {"team": "india-women", "opponent": "south-africa-women"}),

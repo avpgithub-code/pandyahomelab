@@ -2,6 +2,7 @@
 visitor saw, who and what they were about ("Interpreted as") and whether any data was found. Tool
 results and the model's own blocks are not kept."""
 import json
+import re
 import sqlite3
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -12,7 +13,9 @@ DAYS = 30                            # from a conversation's first question
 # the look-ups behind them, Haiku told visitors it had made the figures up.
 EARLIER = ("Earlier in this conversation, for context. The replies were given to the visitor and "
            "their figures came from the data, so don't correct, re-check or mention them unless "
-           "the visitor asks. Look up whatever the new question needs.")
+           "the visitor asks. Look up whatever the new question needs. A new message that is only "
+           "a name asks the last question again, about that player or team: answer it, and don't "
+           "ask what they want to know.")
 SCOPED = ("player_stats", "leaderboard", "team_record")
 TEAM_TOOLS = ("team_record", "forecast", "team_rating", "fixtures")
 # Scopes as a visitor reads them. League slugs are cricstat-tools' LEAGUE_SLUGS.
@@ -42,6 +45,7 @@ def interpreted(before: dict, steps: list[dict]) -> dict:
              if s.get("kind") == "tool" and not s["failed"]]
     names = {p["id"]: p["name"] for p in before.get("players", [])}
     teams_known = {t["slug"]: t["name"] for t in before.get("teams", [])}
+    earlier = before.get("players", [])
     # Every player a tool named, the other choices too: "And Tom?" is often one of them.
     for name, _, reply in calls:
         if name != "player_stats":
@@ -52,7 +56,11 @@ def interpreted(before: dict, steps: list[dict]) -> dict:
             continue
         got = reply.get("data") or {}
         if name == "resolve_player" and "player" in got:
-            looked_up.append(got["player"]["player_id"])
+            # "Mitchell." after Mitchell Marsh is still him, though the look-up offers another
+            # Mitchell first. A team or gender given says someone in particular.
+            same = [] if args.get("team") or args.get("gender") else [
+                p["id"] for p in earlier if _fits(p["name"], args.get("name", ""))]
+            looked_up += same or [got["player"]["player_id"]]
         if name == "resolve_team" and "team" in got:
             teams_known[got["team"]["slug"]] = got["team"]["name"]
             found.append(got["team"]["slug"])
@@ -82,6 +90,13 @@ def interpreted(before: dict, steps: list[dict]) -> dict:
     if _once(sides):
         out["sides"] = _once(sides)
     return out
+
+
+def _fits(name: str, searched: str) -> bool:
+    """Whether every word searched for starts a word of the name."""
+    have = re.findall(r"\w+", name.lower())
+    words = re.findall(r"\w+", searched.lower())
+    return bool(words) and all(any(h.startswith(w) for h in have) for w in words)
 
 
 def _players_in(value) -> dict:
