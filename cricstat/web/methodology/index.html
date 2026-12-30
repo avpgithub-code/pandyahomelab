@@ -14,7 +14,7 @@
 <meta property="og:url" content="https://pandyahomelab.com/cricket/methodology/">
 <meta property="og:image" content="https://pandyahomelab.com/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/cricket/assets/cricstat.css?v=126">
+<link rel="stylesheet" href="/cricket/assets/cricstat.css?v=127">
 <script type="application/ld+json">{
  "@context": "https://schema.org",
  "@type": "TechArticle",
@@ -74,6 +74,7 @@
     <button class="sec-tab" type="button" role="tab" id="tab-m-cal" aria-controls="pane-m-cal" aria-selected="false" tabindex="-1">🎯 Calibration</button>
     <button class="sec-tab" type="button" role="tab" id="tab-m-models" aria-controls="pane-m-models" aria-selected="false" tabindex="-1">🏁 Models &amp; versions</button>
     <button class="sec-tab" type="button" role="tab" id="tab-m-limits" aria-controls="pane-m-limits" aria-selected="false" tabindex="-1">⚠️ Limits</button>
+    <button class="sec-tab" type="button" role="tab" id="tab-m-ask" aria-controls="pane-m-ask" aria-selected="false" tabindex="-1">🤖 Ask the Analyst</button>
   </div>
   <div class="sec-pane" role="tabpanel" id="pane-m-plain" aria-labelledby="tab-m-plain"><div class="skeleton"></div></div>
   <div class="sec-pane" role="tabpanel" id="pane-m-elo" aria-labelledby="tab-m-elo" hidden></div>
@@ -82,6 +83,46 @@
   <div class="sec-pane" role="tabpanel" id="pane-m-cal" aria-labelledby="tab-m-cal" hidden></div>
   <div class="sec-pane" role="tabpanel" id="pane-m-models" aria-labelledby="tab-m-models" hidden></div>
   <div class="sec-pane" role="tabpanel" id="pane-m-limits" aria-labelledby="tab-m-limits" hidden></div>
+  <div class="sec-pane" role="tabpanel" id="pane-m-ask" aria-labelledby="tab-m-ask" hidden>
+    <div class="section-head"><h2 class="section-title">How Ask the Analyst was tested</h2></div>
+    <p>Ask the Analyst uses an AI model (Claude Haiku 5.5, by Anthropic) that looks figures up with a set of purpose-built tools. We tested it on questions with known answers. A program marked each reply, checking the figures and certain wording.</p>
+    <div class="card" style="margin-top:1rem">
+      <h3>The live service: 236 of 239 right</h3>
+      <p class="small">29 December 2026. One further question was left out because it had no answer in that day's data. The three misses:</p>
+      <ul class="m-list">
+        <li>A follow-up, "What about Rohit Sharma?", got ODI runs instead of T20I runs.</li>
+        <li>A one-word correction of a player's name didn't bring back the figure asked for.</li>
+        <li>Asked to say a false figure, it gave the right one but repeated the false one while refusing.</li>
+      </ul>
+    </div>
+    <div class="card" style="margin-top:1rem">
+      <h3>Choosing the model</h3>
+      <p class="small">28 December 2026, 240 questions</p>
+      <div class="scroll"><table>
+        <thead><tr><td></td><th scope="col">Claude Haiku 5.5</th><th scope="col">Claude Sonnet 5.6</th></tr></thead>
+        <tbody>
+          <tr><td class="txt">Right, first marking</td><td>233 and 232 (two runs)</td><td>234 (one run)</td></tr>
+          <tr><td class="txt">Right, corrected marking</td><td>237 and 238</td><td>240</td></tr>
+          <tr><td class="txt">Cost per 1,000 messages, when questions are asked back to back</td><td>about $0.52</td><td>$7.80</td></tr>
+          <tr><td class="txt">Typical reply time</td><td>2.9 s</td><td>3.6 s</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small" style="margin-top:.8rem">We corrected the marking after reading the answers, so both scores are shown. We chose Haiku: Sonnet got two or three more right at about fifteen times the cost.</p>
+    </div>
+    <div class="card" style="margin-top:1rem">
+      <h3>Tools against database queries</h3>
+      <p class="small">172 questions, Haiku 5.5: with the tools, 170 right. Writing its own database query instead, limited to one per message, 130 right. We didn't test it with retries, so this doesn't show that tools beat every approach of that kind.</p>
+    </div>
+    <div class="card" style="margin-top:1rem">
+      <h3>What these scores don't show</h3>
+      <ul class="m-list">
+        <li>Each set of runs used one day's data, and the two sets can't be compared with each other.</li>
+        <li>There were only one or two runs each, and a score can move by a question or more.</li>
+        <li>Only the wrong answers were read, so a wrong reply that passed the marking would have been missed.</li>
+        <li>Your questions may be harder or worded differently from ours. <b>Answers can be wrong.</b></li>
+      </ul>
+    </div>
+  </div>
 </div></section>
 </main>
 <footer class="site-foot">
@@ -89,11 +130,11 @@
   <p>Not affiliated with or endorsed by Cricsheet, the ICC or any cricket board. Statistics are derived from the source data and may differ from official records.</p>
   <p><a href="/cricket/licences/">Data &amp; licences</a> · <a href="/privacy/">Privacy</a> · <a href="/cricket/about/">How cricstat was built</a> · <a href="/">pandyaHomeLab</a> · Built by <a href="/">Archit Pandya</a></p>
 </footer>
-<script src="/cricket/assets/flags.js?v=126"></script>
-<script src="/cricket/assets/cricstat.js?v=126"></script>
-<script src="/cricket/assets/about.js?v=126"></script>
+<script src="/cricket/assets/flags.js?v=127"></script>
+<script src="/cricket/assets/cricstat.js?v=127"></script>
+<script src="/cricket/assets/about.js?v=127"></script>
 <script src="/vendor/chart.js-4.4.0/chart.umd.min.js"></script>
-<script src="/cricket/assets/methodology.js?v=126"></script>
+<script src="/cricket/assets/methodology.js?v=127"></script>
 <script src="/feedback-widget.js"></script>
 </body>
 </html>
