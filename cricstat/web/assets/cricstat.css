@@ -793,3 +793,5 @@ a.about-trigger[aria-current="page"] { background: rgba(255,153,51,.22); border-
 .ask-try { display: flex; flex-direction: column; gap: .5rem; }
 .ask-try .btn { justify-content: flex-start; text-align: left; border-radius: var(--radius); padding: .6rem .9rem; line-height: 1.4; }
 .ask .muted { color: var(--dim); }
+.ask-left { font-size: 1.1rem; font-weight: 800; color: var(--saffron); }
+.ask-low { color: var(--saffron); font-weight: 600; }
