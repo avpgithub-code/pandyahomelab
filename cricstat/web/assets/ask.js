@@ -92,7 +92,8 @@
     busy = true;
     send.disabled = fresh.disabled = true;
     const steps = h("ul", { class: "ask-steps" });
-    const waiting = h("div", { class: "card ask-a" }, steps);
+    const run = h("div", { class: "ask-run", "aria-hidden": "true" }, h("span", { class: "ask-ball" }));
+    const waiting = h("div", { class: "card ask-a" }, [run, steps]);
     const turn = h("li", {}, [h("p", { class: "ask-q" }, question), waiting]);
     log.appendChild(turn);
     const step = (text) => { steps.appendChild(h("li", {}, text)); say(text); show(waiting); };

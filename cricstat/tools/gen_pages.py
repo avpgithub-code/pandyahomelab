@@ -21,7 +21,7 @@ else:
     WEB = os.path.join(CRICSTAT, "tools", "staging", "web")
     if not os.path.isdir(WEB):
         shutil.copytree(os.path.join(CRICSTAT, "web"), WEB)
-V = "129"
+V = "130"
 # P1.6 ships in two parts: False = the approved non-predictor pages only (nav "ODI WC 2027 soon", no predictor page,
 # no model numbers on the map, no predictor rows on the licences page). True at the full P1.6 deploy.
 PREDICTOR_LIVE = os.environ.get("CRICSTAT_PREDICTOR_LIVE", "1") == "1"   # live since the P1.6 launch; CRICSTAT_PREDICTOR_LIVE=0 builds the old partial set
@@ -524,7 +524,7 @@ LIC = '''<header class="hero left"><div class="wrap">
 # ── Ask the Analyst (PHL-55). The script is assets/ask.js; the API is Nginx's /cricket/ask/api/.
 ASK = '''<section class="section" aria-labelledby="ask-title"><div class="wrap ask">
   <div class="ask-main">
-    <h1 id="ask-title" class="section-title">Ask the Analyst</h1>
+    <div class="ask-head"><h1 id="ask-title" class="section-title">Ask the Analyst</h1></div>
     <p class="section-desc">Ask about cricket in plain English. An AI model looks up cricstat's ball-by-ball data and answers from what it finds.</p>
     <ol id="ask-log" class="ask-log" aria-label="Your questions and the replies"></ol>
     <p id="ask-status" class="cs-sr" role="status"></p>

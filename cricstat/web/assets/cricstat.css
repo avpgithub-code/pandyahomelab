@@ -791,9 +791,32 @@ a.about-trigger[aria-current="page"] { background: rgba(255,153,51,.22); border-
                      border: 1px solid var(--border); border-radius: 8px; padding: .7rem .8rem; }
 .ask-row { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; justify-content: space-between; }
 .ask-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: auto; }
+.ask-buttons .btn[hidden] { display: none; }   /* .btn's display would otherwise override hidden */
 .ask .btn:disabled { opacity: .55; cursor: default; transform: none; box-shadow: none; }
 .ask-try { display: flex; flex-direction: column; gap: .5rem; }
 .ask-try .btn { justify-content: flex-start; text-align: left; border-radius: var(--radius); padding: .6rem .9rem; line-height: 1.4; }
 .ask .muted { color: var(--dim); }
 .ask-left { font-size: 1.1rem; font-weight: 800; color: var(--saffron); }
 .ask-low { color: var(--saffron); font-weight: 600; }
+
+/* Ask the Analyst: cricket flavor (PHL-66). Pitches seen from above: dusty strip, mowing stripes, creases, stumps. */
+.ask-head, .ask-run { position: relative; border-radius: 6px;
+  background: repeating-linear-gradient(90deg, transparent 0 10%, rgba(255,255,255,.04) 10% 20%), rgba(184,154,104,.2); }
+.ask-head { padding: .55rem 3.6rem; }
+.ask-head .section-title { margin: 0; text-align: center; }
+.ask-head::before, .ask-head::after { content: ""; position: absolute; top: 14%; bottom: 14%; width: 2px;
+  background: rgba(255,255,255,.42); }
+.ask-head::before { left: 2.6rem; }
+.ask-head::after { right: 2.6rem; }
+.ask-head .section-title::before, .ask-head .section-title::after, .ask-run::after { content: ""; position: absolute;
+  top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #f5efe6;
+  box-shadow: 0 -9px #f5efe6, 0 9px #f5efe6; }
+.ask-head .section-title::before { left: 1.1rem; }
+.ask-head .section-title::after, .ask-run::after { right: 1.1rem; }
+/* the wait: a ball runs down the pitch to the stumps; with reduced motion it rests at the bowler's end */
+.ask-run { height: 34px; flex: none; overflow: hidden; }
+.ask-ball { position: absolute; top: 10px; left: 4%; width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #e2544b, #b3201c 65%, #6e1210);
+  animation: ask-bowl 1.6s linear infinite; }
+.ask-ball::after { content: ""; position: absolute; left: 6px; top: 1px; bottom: 1px; width: 2px; background: #f5efe6; }
+@keyframes ask-bowl { from { left: 4%; transform: rotate(0); } to { left: calc(100% - 2.2rem - 14px); transform: rotate(1080deg); } }
