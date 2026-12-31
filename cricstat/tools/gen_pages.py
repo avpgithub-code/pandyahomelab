@@ -550,7 +550,7 @@ ASK = '''<section class="section" aria-labelledby="ask-title"><div class="wrap a
     <div class="card"><h2>Try asking</h2>
       <div class="ask-try">
         <button type="button" class="btn">Most ODI hundreds by women since 2015</button>
-        <button type="button" class="btn">India vs Australia in men's ODIs</button>
+        <button type="button" class="btn">India vs Australia in men's ODIs since 2015</button>
         <button type="button" class="btn">What are India's chances of winning the 2027 World Cup?</button>
         <button type="button" class="btn">Best death-overs economy in men's T20Is</button>
       </div>
