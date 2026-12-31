@@ -195,6 +195,29 @@ def test_a_predictor_reply_says_so_and_so_does_a_follow_up_without_a_look_up(mak
     assert http.post("/v1/ask", json={"question": "Bet?", **same}).json()["forecast"] is False
 
 
+MATCH = {"status": "ok", "data": {"fixtures": [
+    {"date": "2027-10-17", "venue": "Centurion",
+     "chances_pct": {"India": 71.4, "Pakistan": 27.6, "tie": 1.0, "no_result": "<0.1"}}]}}
+
+
+@pytest.mark.parametrize("text, estimate", [
+    ("They meet on 17 October 2027. India have a 71.4% chance.", True),
+    ("India are at 71 percent, Pakistan at 28 per cent.", True),
+    ("They meet on 17 October 2027 in Centurion.", False)])
+def test_match_chances_are_an_estimate_but_dates_and_venues_are_not(make, text, estimate):
+    given = {"outcome": "answer", "values": [], "text": text}
+    service, _ = make(says(ToolCall("t", "fixtures", {})), says(ToolCall("s", SUBMIT, given)),
+                      says(ToolCall("s", SUBMIT, given)))
+    built = service.toolset
+    service.toolset = lambda as_of: built(as_of)._replace(
+        call=lambda name, args: (json.dumps(MATCH), False))
+    _, http = web(service)
+    first = http.post("/v1/ask", json={"question": "India v Pakistan?"}).json()
+    assert (first["outcome"], first["forecast"]) == ("answer", estimate)
+    same = {"conversation_id": first["conversation_id"]}       # nothing looked up: as before
+    assert http.post("/v1/ask", json={"question": "Sure?", **same}).json()["forecast"] is estimate
+
+
 def test_old_conversations_and_visitors_are_deleted_with_nobody_asking(make, monkeypatch):
     later = [timedelta(0)]
     service, _ = make(refuse(), now=lambda: limits.utc_now() + later[0])
