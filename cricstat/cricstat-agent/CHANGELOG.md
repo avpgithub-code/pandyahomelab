@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Fixed
+- The "Did you mean ...?" line is no longer left off because a reply merely contains those words. It is left
+  off only when the reply names another player it could have meant (PHL-57).
 - Old conversations and earlier days' visitor counts are deleted every hour by the service, not only when
   someone asks a question (PHL-56).
 - A first name or surname alone, with no figures looked up, keeps the player already talked about in the

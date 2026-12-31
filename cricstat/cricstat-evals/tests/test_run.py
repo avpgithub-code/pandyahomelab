@@ -544,6 +544,18 @@ def test_did_you_mean_is_added_in_code_once_and_only_to_answers():
     assert with_follow_up(turn, ask).text == "Which one?"
 
 
+def test_did_you_mean_is_added_when_the_reply_only_says_the_words():
+    from cricstat_agent.loop import Submission, Turn, with_follow_up
+    result = ('{"status":"ok","data":{"player":{"name":"Amelia Kerr","team":"New Zealand",'
+              '"matches":200},"alternatives":[{"name":"Jess Kerr","team":"New Zealand",'
+              '"matches":150}]}}')
+    turn = Turn(ask="q", attempt=Attempt(status="ok"), started="", seconds=0, steps=[
+        {"kind": "tool", "name": "resolve_player", "result": result}])
+    text = "I took Kerr as Amelia Kerr; a 'Did you mean' note may follow."
+    said = with_follow_up(turn, Submission(outcome="answer", values=["1"], text=text))
+    assert said.text == text + " Did you mean Jess Kerr (New Zealand)?"
+
+
 def test_the_agent_graph_is_scored_like_the_loop(snap, tmp_path):
     assert go(snap, tmp_path, "plain") == go(snap, tmp_path, "agent", engine="graph") == "finished"
     plain, agent = (runs.finished(tmp_path / n) for n in ("plain", "agent"))

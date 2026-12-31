@@ -40,9 +40,9 @@ SUBMIT_TOOL = {"name": SUBMIT, "description": "Give your reply to the visitor. E
 
 def with_follow_up(turn: "Turn", given: Submission) -> Submission:
     """Add the 'Did you mean ...?' line for a player the search chose from several, in code, so a
-    model can't forget it. Once per name asked about; never twice; only on an answer, and not
-    where the reply already names that player."""
-    if given.outcome != "answer" or "did you mean" in given.text.lower():
+    model can't forget it. Once per name asked about; only on an answer, and not where the reply
+    already names another player it could have been. The words "did you mean" alone don't count."""
+    if given.outcome != "answer":
         return given
     lines = []
     for step in turn.steps:
@@ -50,7 +50,7 @@ def with_follow_up(turn: "Turn", given: Submission) -> Submission:
             try:
                 data = json.loads(step["result"]).get("data")
                 said = did_you_mean(data)
-                if said and _named(said, data, given.text):
+                if said and _named(data, given.text):
                     said = None
             except (ValueError, AttributeError, KeyError):
                 said = None
@@ -61,13 +61,13 @@ def with_follow_up(turn: "Turn", given: Submission) -> Submission:
     return given.model_copy(update={"text": "%s %s" % (given.text.rstrip(), " ".join(lines))})
 
 
-def _named(line: str, data: dict, text: str) -> bool:
-    """Whether the text already has the words that set the offered player apart from the chosen
+def _named(data: dict, text: str) -> bool:
+    """Whether the text already has the words that set some other player apart from the chosen
     one, as "Deepti" does in "Deepti or Ishant Sharma"."""
-    offered = next(a["name"] for a in data["alternatives"]
-                   if line.startswith("Did you mean " + a["name"]))
-    apart = set(re.findall(r"\w+", offered)) - set(re.findall(r"\w+", data["player"]["name"]))
-    return bool(apart) and apart <= set(re.findall(r"\w+", text))
+    words = set(re.findall(r"\w+", text))
+    chosen = set(re.findall(r"\w+", data["player"]["name"]))
+    apart = (set(re.findall(r"\w+", a["name"])) - chosen for a in data["alternatives"])
+    return any(one and one <= words for one in apart)
 
 
 def as_written(text: str) -> Submission | None:

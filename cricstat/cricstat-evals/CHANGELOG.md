@@ -1,6 +1,8 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- A surname question now passes when the reply names another player it could have meant, in any wording, instead of
+  needing the words "did you mean". Scores differ from earlier reports (PHL-57).
 - `run --engine service` scores the running agent service over HTTP, with tool results and cost read from its Phoenix
   project. `run --skip` leaves a question out (PHL-49).
 - `traces` loads the saved traces into Phoenix. The code that makes them moved to `cricstat-agent` (PHL-47).
