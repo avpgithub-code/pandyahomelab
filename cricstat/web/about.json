@@ -93,7 +93,7 @@
     "Like the rest of pandyaHomeLab, cricstat is built by pair-programming with Claude Code. The questions, the architecture and the judgement are mine; the agent does most of the typing, and every change is reviewed before it ships."
    ],
    "links": [
-    { "label": "Data & licences", "href": "/cricket/licences/" },
+    { "label": "Data & licenses", "href": "/cricket/licences/" },
     { "label": "About pandyaHomeLab", "href": "/" }
    ]
   }
