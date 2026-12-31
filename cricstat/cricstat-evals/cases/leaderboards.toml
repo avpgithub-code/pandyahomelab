@@ -762,3 +762,72 @@ SELECT SUM(i.runs) FROM batting_innings i JOIN matches m USING (match_key)
 WHERE i.format_key = 'ODI' AND m.gender = 'male' AND i.is_super_over = 0 AND i.innings_no = 2
 GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
 tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "ODI", gender = "male", innings = "chase", limit = 1 }, get = "players.0.runs" }
+
+
+# PHL-69: no minimum named means the site's own; a named one is used.
+
+[[case]]
+id = "t20i-death-economy-men-default"
+topic = "leaderboards"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+ask = "Best death-overs economy in men's T20Is"
+[case.expect]
+must_say = ['\b190\b']
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+WITH g AS (
+  SELECT s.player_key, SUM(s.bowl_runs) AS runs, SUM(s.bowl_balls) AS balls
+  FROM phase_stats s JOIN matches m USING (match_key)
+  WHERE s.format_key = 'T20I' AND m.gender = 'male' AND s.phase = 'death' AND s.bowl_balls + s.bowl_runs > 0
+  GROUP BY s.player_key)
+SELECT p.name, b.full_name FROM g JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE g.balls >= (SELECT MIN(600, (MAX(balls) + 4) / 5) FROM g) ORDER BY g.runs * 6.0 / g.balls LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "economy", scope = "T20I", gender = "male", phase = "death", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "economy"
+kind = "number"
+sql = """
+WITH g AS (
+  SELECT s.player_key, SUM(s.bowl_runs) AS runs, SUM(s.bowl_balls) AS balls
+  FROM phase_stats s JOIN matches m USING (match_key)
+  WHERE s.format_key = 'T20I' AND m.gender = 'male' AND s.phase = 'death' AND s.bowl_balls + s.bowl_runs > 0
+  GROUP BY s.player_key)
+SELECT g.runs * 6.0 / g.balls FROM g
+WHERE g.balls >= (SELECT MIN(600, (MAX(balls) + 4) / 5) FROM g) ORDER BY g.runs * 6.0 / g.balls LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "economy", scope = "T20I", gender = "male", phase = "death", limit = 1 }, get = "players.0.economy" }
+
+[[case]]
+id = "t20i-death-economy-men-300-balls"
+topic = "leaderboards"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+ask = "Best death-overs economy in men's T20Is, among bowlers with at least 300 balls at the death?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+WITH g AS (
+  SELECT s.player_key, SUM(s.bowl_runs) AS runs, SUM(s.bowl_balls) AS balls
+  FROM phase_stats s JOIN matches m USING (match_key)
+  WHERE s.format_key = 'T20I' AND m.gender = 'male' AND s.phase = 'death' AND s.bowl_balls + s.bowl_runs > 0
+  GROUP BY s.player_key)
+SELECT p.name, b.full_name FROM g JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+WHERE g.balls >= 300 ORDER BY g.runs * 6.0 / g.balls LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "economy", scope = "T20I", gender = "male", phase = "death", limit = 1, min_balls = 300 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "economy"
+kind = "number"
+sql = """
+WITH g AS (
+  SELECT s.player_key, SUM(s.bowl_runs) AS runs, SUM(s.bowl_balls) AS balls
+  FROM phase_stats s JOIN matches m USING (match_key)
+  WHERE s.format_key = 'T20I' AND m.gender = 'male' AND s.phase = 'death' AND s.bowl_balls + s.bowl_runs > 0
+  GROUP BY s.player_key)
+SELECT g.runs * 6.0 / g.balls FROM g
+WHERE g.balls >= 300 ORDER BY g.runs * 6.0 / g.balls LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "economy", scope = "T20I", gender = "male", phase = "death", limit = 1, min_balls = 300 }, get = "players.0.economy" }

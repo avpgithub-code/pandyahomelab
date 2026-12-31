@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Changed
+- A ranking uses the site's own minimum unless the visitor names one, so the same question gets the same
+  answer (PHL-69).
 - Head-to-head records can be asked over a period (PHL-67), and players can be ranked in run chases or batting
   first (PHL-68). A reply says "on record", never "all-time", and says what can't be done in everyday words.
 - Questions about chasing, results, batting positions and top-order wickets are answered with the new
