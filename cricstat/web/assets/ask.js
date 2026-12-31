@@ -13,6 +13,12 @@
   const count = () => { $("ask-count").textContent = box.value.length; };
   const say = (text) => { $("ask-status").textContent = text; };
   const show = (el) => el.scrollIntoView({ block: "nearest" });
+  const head = $("ask-head"), players = head.querySelector(".ask-run");
+  // Whether any useful part of the title's pitch is on screen, below the menu.
+  const titleSeen = () => {
+    const r = head.getBoundingClientRect(), menu = document.querySelector(".site-nav").getBoundingClientRect();
+    return r.bottom - 24 > Math.max(0, menu.bottom) && r.top < window.innerHeight;
+  };
 
   const LOW = 3;   // this few left and the whole line is highlighted
 
@@ -92,10 +98,18 @@
     busy = true;
     send.disabled = fresh.disabled = true;
     const steps = h("ul", { class: "ask-steps" });
-    const waiting = h("div", { class: "card ask-a" }, steps);
+    const run = players.cloneNode(true);       // shown only while the title is out of sight
+    run.classList.add("ask-reply-run", "bowling");
+    run.hidden = true;
+    players.classList.add("bowling");
+    const waiting = h("div", { class: "card ask-a" }, [run, steps]);
     const turn = h("li", {}, [h("p", { class: "ask-q" }, question), waiting]);
     log.appendChild(turn);
-    const step = (text) => { steps.appendChild(h("li", {}, text)); say(text); show(waiting); };
+    const step = (text) => {
+      steps.appendChild(h("li", {}, text)); say(text); show(waiting);
+      run.hidden = titleSeen();
+      if (!run.hidden) show(waiting);
+    };
     step("Sending your question");
     box.value = ""; count();
     let out;
@@ -113,6 +127,7 @@
       if (!box.value) { box.value = question; count(); }   // so it needn't be typed again
       loadQuota();
     }
+    players.classList.remove("bowling");
     waiting.replaceWith(out);
     show(out);
     busy = false;
