@@ -125,7 +125,7 @@ def test_interpreted_as_is_shown_and_told_to_the_model(tmp_path):
     tools = Toolset(SYSTEM, [], lambda name, args: (replies[name], False))
     a = Agent(script, FREE, tools, Ledger(tmp_path / "s.jsonl", 1.0))
     assert a.ask("t", "Kohli's T20I runs?").about == "Virat Kohli · T20I"
-    assert a.ask("t", "And in Tests?").about == "Virat Kohli · T20I"    # nothing new was called
+    assert a.ask("t", "And in Tests?").about == ""           # nothing was looked up
     kind, text = script.seen[-1][-2]
     assert kind == "context" and "Virat Kohli (player_id ba607b88)" in text
 
@@ -193,3 +193,21 @@ def test_both_kinds_of_provider_put_the_note_before_the_question():
     assert said == [{"role": "user", "content": "[earlier]\n\nAnd Pakistan?"}]
     said = Claude(FREE, "no-key").request("s", [], items)["messages"]
     assert [b["text"] for b in said[0]["content"]] == ["[earlier]", "And Pakistan?"]
+
+
+def test_a_question_about_no_one_has_no_label(tmp_path):
+    replies = {"resolve_player": KOHLI["result"], "player_stats": FOUND, "fixtures": FOUND}
+    script = Script(says(ToolCall("1", "resolve_player", {"name": "Kohli"})),
+                    says(ToolCall("2", "player_stats", {"player_id": "ba607b88"})),
+                    submit("15209"), says(ToolCall("3", "fixtures", {})), submit("15209"))
+    tools = Toolset(SYSTEM, [], lambda name, args: (replies[name], False))
+    a = Agent(script, FREE, tools, Ledger(tmp_path / "s.jsonl", 1.0))
+    assert a.ask("t", "Kohli's average?").about == "Virat Kohli · ODI"
+    assert a.ask("t", "When is the next World Cup?").about == ""
+
+
+def test_a_follow_up_that_looks_the_player_up_again_is_labeled():
+    about = memory.interpreted({}, [KOHLI, stats()])
+    assert memory.shown(memory.this_turn(about, [stats(scope="T20I")])) == "Virat Kohli · T20I"
+    india = [step("fixtures", {"team": "india-men"})]
+    assert memory.shown(memory.this_turn(about, india)) == "India (men)"

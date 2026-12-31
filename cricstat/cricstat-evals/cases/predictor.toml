@@ -493,3 +493,27 @@ sql = """
 SELECT 100 * probability FROM forecast.forecast_team
 WHERE team_uid = 'afghanistan-men' AND stage = 'champion' ORDER BY forecast_id DESC LIMIT 1"""
 tool = { name = "forecast", args = { team = "afghanistan-men" }, get = "chances_pct.Win the World Cup" }
+
+[[case]]
+id = "wc-2027-dates"
+topic = "predictor"
+format = "ODI"
+gender = "male"
+difficulty = "easy"
+core = true
+note = "The tournament's dates, not one match's, and not the Qualifier's."
+ask = "When is the next World Cup being played?"
+[[case.expect.facts]]
+label = "first day"
+kind = "date"
+sql = """
+SELECT MIN(json_extract(f.value, '$.date')) FROM forecast.meta m, json_each(m.value) f
+WHERE m.key = 'fixtures:wc2027'"""
+tool = { name = "fixtures", get = "tournament.first_match" }
+[[case.expect.facts]]
+label = "last day"
+kind = "date"
+sql = """
+SELECT MAX(json_extract(f.value, '$.date')) FROM forecast.meta m, json_each(m.value) f
+WHERE m.key = 'fixtures:wc2027'"""
+tool = { name = "fixtures", get = "tournament.last_match" }

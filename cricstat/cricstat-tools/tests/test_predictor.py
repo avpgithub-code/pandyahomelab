@@ -151,3 +151,8 @@ def test_refusals(fapi, tool, args, status):
 def test_no_forecast_database(api):
     assert TOOLS.call(api, "forecast", {}).status == "unavailable"
     assert TOOLS.call(api, "resolve_team", {"name": "Afghanistan"}).status == "not_found"
+
+
+def test_fixtures_say_when_the_tournament_is_played(fapi):
+    r = ok(fapi, "fixtures", limit=1)
+    assert r.data["tournament"] == {"first_match": "2027-10-02", "last_match": "2027-11-21"}
