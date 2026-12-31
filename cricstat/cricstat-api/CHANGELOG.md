@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added (2026-12-31, PHL-67, PHL-68)
+- Ages: `GET /v1/ages` lists the oldest or youngest players with an international in the last 12 months; the
+  profile gives `bio.age`. A birth date that can't be right beside the player's matches is read as unknown (PHL-63).
 - `GET /v1/teams/{slug}/head-to-head` takes `from` and `to`.
 - `GET /v1/leaderboards/{kind}` takes `innings=first|chase`, with the same meaning of a chase as `innings-split`.
 

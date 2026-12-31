@@ -7,6 +7,7 @@ this data into HTML). Thin pages stay usable but get noindex, so they don't coun
 """
 from typing import Dict, List, Optional
 
+from application_logic.services import ages
 from application_logic.services.common import team_slugs
 from application_logic.services.golden import trunc2
 from application_logic.services.meta_service import SCOPE_LABELS
@@ -131,10 +132,11 @@ def player_page(db: ServingDB, slug: str, min_intl: int, min_league: int) -> dic
         if bits:
             desc += " %s: %s." % (top["label"], " and ".join(bits))
     desc += " Career by year, phase and opponent, from ball-by-ball data."
+    birth = ages.known_birth(p["date_of_birth"], *ages.span(scopes))
     return {"status": 200, "slug": canonical, "name": name, "scorecard_name": p["name"],
             "gender": gender, "role": role, "team": team, "span": span, "rows": rows,
             "title": title, "description": desc, "wikidata_qid": p["wikidata_qid"],
-            "born": born(p["date_of_birth"], p["birthplace"]), "date_of_birth": p["date_of_birth"],
+            "born": born(birth, p["birthplace"]), "date_of_birth": birth,
             "birthplace": p["birthplace"], "photo": photo(p),
             "indexable": indexable(scopes, min_intl, min_league)}
 

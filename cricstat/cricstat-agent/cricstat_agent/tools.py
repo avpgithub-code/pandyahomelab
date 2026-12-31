@@ -65,9 +65,10 @@ another filter (a league slug such as wpl, the other side, run_sql). If you stil
 say what you tried and that you could not find it, not that the data lacks it. \
 The match records hold every ball: the batting order, who was out, who bowled and which side \
 chased. Never say they don't record or show these.
-- Your tools don't give birth dates or ages, so you can't say how old a player is or who is \
-oldest or youngest. Say you can't look up or compare ages yet, and that a player's page on this \
-site shows a birth date where one is known. Never say the site or the records have no birth dates.
+- For a player's age use player_age, and for who is oldest or youngest use age_list: never give \
+an age or birth date from memory. An oldest or youngest answer always says what "still playing" \
+means and that it covers known birth dates only, as the result's note states. Where an age is not \
+known, say it isn't known here. Ages of anyone under 18 are not shown.
 - For a player's figures when chasing or batting first, in wins or defeats, at a batting position, \
 or a bowler's wickets by the batter's position, use innings_split. "Top order" is positions 1-3: \
 say so. To check who opens, ask it for position 1-2.

@@ -2,10 +2,10 @@
 import re
 from typing import Dict, List, Optional, Tuple
 
-from application_logic.services import metrics
+from application_logic.services import ages, metrics
 from application_logic.services.common import catalog_defs, dates, page, team_slugs
 from application_logic.services.slugs import GENDER, full_name, player_slug
-from db_logic.repository import pages_repo, players_repo
+from db_logic.repository import meta_repo, pages_repo, players_repo
 from db_logic.repository.db import ServingDB
 from shared.exceptions import BadFilter, Incompatible, NotFound
 
@@ -15,6 +15,8 @@ ROLE_RULE = ("Derived from the ALL scope (or the most-played one): wicketkeeper 
 SPLITS = ("opponent", "venue", "season")
 KINDS = ("batting", "bowling")
 INNINGS = ("first", "chase")
+ORDERS = ("oldest", "youngest")
+FORMATS = ("TEST", "ODI", "T20I")
 RESULTS = ("won", "lost", "tied", "drawn", "no_result")
 POSITION_GROUPS = ((1, 3), (4, 7), (8, 11))     # 1-3 is what "top order" means here
 _POSITIONS = re.compile(r"^(\d{1,2})(?:-(\d{1,2}))?$")
@@ -52,6 +54,50 @@ def _ref(p: dict) -> dict:
             "slug": player_slug(p["name"], p["player_id"])}
 
 
+def data_as_of(db: ServingDB) -> Optional[str]:
+    return db.cached("build", lambda: meta_repo.latest_build(db) or {}).get("data_as_of")
+
+
+AGE_RULE = ("Whole years on the data's last day, from a full Wikidata birth date. Unknown where"
+            " there is none or it can't be right beside the player's matches.")
+
+
+def age_list(db: ServingDB, order: str, gender: Optional[str], team: Optional[str],
+             format_key: Optional[str], limit: Optional[int]) -> Tuple[dict, dict]:
+    """The oldest or youngest of the players with an international match in the last 12 months."""
+    if order not in ORDERS:
+        raise BadFilter("order must be one of %s" % ", ".join(ORDERS))
+    if format_key and format_key not in FORMATS:
+        raise BadFilter("scope must be one of %s" % ", ".join(FORMATS))
+    if gender and gender not in GENDER:
+        raise BadFilter("gender must be male or female")
+    side = team_slugs(db).get(team) if team else None
+    if team and (side is None or side["team_type"] != "international"):
+        raise NotFound("no international team %r" % team)
+    limit, _ = page(limit, None)
+    as_of = data_as_of(db)
+    since = ages.window_start(as_of)
+    rows = players_repo.active_internationals(db, since, gender, side and side["team_key"],
+                                              format_key)
+    latest: Dict[str, dict] = {}
+    for r in rows:                              # latest first: the side he or she last played for
+        latest.setdefault(r["player_id"], r)
+    known = []
+    for r in latest.values():
+        born = ages.known_birth(r["date_of_birth"], r["first_date"], r["last_date"])
+        if ages.age(born, as_of) is not None:
+            known.append(r)
+    known.sort(key=lambda r: r["player_id"])
+    known.sort(key=lambda r: r["date_of_birth"], reverse=order == "youngest")
+    shown = display(db, [r["player_id"] for r in known[:limit]])
+    players = [dict(_ref(r), full_name=shown.get(r["player_id"], {}).get("full_name"),
+                    gender=r["gender"], team=r["team"], date_of_birth=r["date_of_birth"],
+                    age=ages.age(r["date_of_birth"], as_of), last_match=r["last_match"])
+               for r in known[:limit]]
+    return ({"order": order, "active_after": since, "active_players": len(latest),
+             "with_birth_date": len(known), "players": players}, {"age": AGE_RULE})
+
+
 def derive_role(c: Dict[str, Optional[dict]]) -> Optional[str]:
     m = (c.get("matches") or {}).get("matches") or 0
     if not m:
@@ -82,10 +128,12 @@ def profile(db: ServingDB, player_id: str) -> Tuple[dict, dict]:
     main = next((t for t in teams if t["team_type"] == "international"),
                 teams[0] if teams else None)
     variants = pages_repo.name_variants(db, p["player_key"])
+    born = ages.known_birth(p["date_of_birth"], *ages.span(scopes))
     data = dict(_ref(p), full_name=full_name(p["name"], variants, p["wd_name"]),
                 unique_name=p["unique_name"], gender=gender,
                 gender_label=GENDER.get(gender), main_team=main, role=role,
-                bio={"wikidata_qid": p["wikidata_qid"], "date_of_birth": p["date_of_birth"],
+                bio={"wikidata_qid": p["wikidata_qid"], "date_of_birth": born,
+                     "age": ages.age(born, data_as_of(db)),
                      "birthplace": p["birthplace"], "country_for_sport": p["country_for_sport"],
                      "source": "Wikidata (CC0)" if p["wikidata_qid"] else None},
                 photo=photo(p),
@@ -95,7 +143,7 @@ def profile(db: ServingDB, player_id: str) -> Tuple[dict, dict]:
                         for s in scopes],
                 first_date=min((s["first_date"] for s in scopes), default=None),
                 last_date=max((s["last_date"] for s in scopes), default=None))
-    return data, {"role": ROLE_RULE}
+    return data, {"role": ROLE_RULE, "age": AGE_RULE}
 
 
 def career(db: ServingDB, player_id: str, scope: str) -> Tuple[dict, dict]:

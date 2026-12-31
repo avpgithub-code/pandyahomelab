@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Changed
+- Answers how old a player is, and who is oldest or youngest among those still playing, saying what that means
+  and that only known birth dates are covered (PHL-63).
 - A ranking uses the site's own minimum unless the visitor names one, so the same question gets the same
   answer (PHL-69).
 - Head-to-head records can be asked over a period (PHL-67), and players can be ranked in run chases or batting

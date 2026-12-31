@@ -181,6 +181,13 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
         return envelope(request, *meta_service.search(db, q, type, gender, limit))
 
     # ── Players ──
+    @app.get("/v1/ages")
+    def ages(request: Request, order: str = "oldest", gender: Optional[str] = None,
+             team: Optional[str] = None, scope: Optional[str] = None,
+             limit: Optional[int] = None):
+        return envelope(request, *players_service.age_list(db, order, gender, team, scope, limit),
+                        extra_filters={"order": order})
+
     @app.get("/v1/players/{player_id}")
     def player(request: Request, player_id: str):
         return envelope(request, *players_service.profile(db, player_id))

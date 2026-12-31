@@ -238,3 +238,12 @@ def test_innings_split_with_nothing_to_count(api):
     r = TOOLS.call(api, "innings_split", {"player_id": KOHLI, "kind": "bowling",
                                           "position": "1-3"})
     assert r.status == "unsupported"
+
+
+# ── ages (PHL-63) ──
+def test_age_when_no_birth_date_is_held(api):
+    r = TOOLS.call(api, "player_age", {"player_id": KOHLI})
+    assert r.status == "ok" and "age" not in r.data and "not known" in r.data["note"]
+    assert TOOLS.call(api, "age_list", {}).status == "not_found"
+    assert TOOLS.call(api, "age_list", {"order": "youngest", "team": "india-men"}).status \
+        == "not_found"

@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
+from application_logic.services import ages
 from application_logic.services.slugs import full_name
 from tests.conftest import CRICSTAT, pid
 
@@ -247,3 +248,24 @@ def test_leaders_and_top_players_carry_full_name_and_photo(with_bio):
     top = with_bio.get("/v1/teams/india-men/top-players", params={"metric": "runs"}).json()["data"]
     kohli = next(r for r in top if r["player_id"] == KOHLI)
     assert kohli["full_name"] == "Virat Kohli" and kohli["photo_url"] == "/cricket/photos/ab12.jpg"
+
+
+# ── PHL-63: ages ───────────────────────────────────────────────────────────────
+def test_profile_age_and_the_oldest_list(with_bio):
+    p = with_bio.get("/v1/players/%s" % KOHLI).json()
+    assert p["data"]["bio"]["age"] == 36                      # data_as_of 2025-01-10
+    d = with_bio.get("/v1/ages").json()["data"]
+    assert [x["name"] for x in d["players"]] == ["V Kohli"]
+    assert d["with_birth_date"] == 1 and d["active_players"] > 1 and d["players"][0]["age"] == 36
+    assert with_bio.get("/v1/ages?team=australia-men").json()["data"]["players"] == []
+    assert with_bio.get("/v1/ages?order=tallest").status_code == 400
+    assert with_bio.get("/v1/ages?team=nowhere-men").status_code == 404
+
+
+def test_known_birth_and_age():
+    assert ages.known_birth("1923-04-30", "2012-02-03", "2026-12-17") is None    # PHL-63
+    assert ages.known_birth("1957-05-23", "2024-04-21", "2025-06-13") == "1957-05-23"
+    assert ages.known_birth("2020-01-01", "2024-01-01", "2024-01-01") is None
+    assert ages.age("1988-11-05", "2025-11-04") == 36 and ages.age("1988-11-05", "2025-11-05") == 37
+    assert ages.age("1988", "2025-01-01") is None and ages.age("2010-01-01", "2025-01-01") is None
+    assert ages.window_start("2028-02-29") == "2027-02-28"
