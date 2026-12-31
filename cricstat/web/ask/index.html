@@ -14,7 +14,7 @@
 <meta property="og:url" content="https://pandyahomelab.com/cricket/ask/">
 <meta property="og:image" content="https://pandyahomelab.com/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/cricket/assets/cricstat.css?v=128">
+<link rel="stylesheet" href="/cricket/assets/cricstat.css?v=129">
 <meta name="robots" content="noindex">
 </head>
 <body>
@@ -42,7 +42,8 @@
     <noscript><p class="card">Ask the Analyst needs JavaScript.</p></noscript>
     <form id="ask-form" class="card ask-form">
       <label for="ask-q">Your question</label>
-      <textarea id="ask-q" rows="3" maxlength="500" required placeholder="Ask about players, teams, venues, formats or the World Cup forecast"></textarea>
+      <p class="ask-since" id="ask-since">Matches from <strong>December 2001</strong> onwards.</p>
+      <textarea id="ask-q" rows="3" maxlength="500" required aria-describedby="ask-since" placeholder="Ask about players, teams, venues, formats or the World Cup forecast"></textarea>
       <div class="ask-row">
         <span class="tiny muted"><span id="ask-count">0</span>/500 · <span id="ask-quota">Checking today's limit…</span></span>
         <span class="ask-buttons"><button type="button" class="btn" id="ask-new" hidden>New conversation</button>
@@ -63,6 +64,7 @@
     <div class="card small"><h2>About this agent</h2>
       <p class="dim">Model: Claude Haiku 5.5, by Anthropic.</p>
       <p class="dim">It answers from cricstat's data and declines other questions. <span id="ask-asof"></span></p>
+      <p class="dim">Matches start in December 2001, so careers that began earlier are only partly counted. Coverage is thinner before about 2005 for men and 2016 for women, and Afghanistan men's matches are not included.</p>
       <p class="dim">There are limits on how many questions can be asked each day.</p>
     </div>
   </aside>
@@ -73,10 +75,10 @@
   <p>Not affiliated with or endorsed by Cricsheet, the ICC or any cricket board. Statistics are derived from the source data and may differ from official records.</p>
   <p><a href="/cricket/licences/">Data &amp; licenses</a> · <a href="/privacy/">Privacy</a> · <a href="/cricket/about/">How cricstat was built</a> · <a href="/">pandyaHomeLab</a> · Built by <a href="/">Archit Pandya</a></p>
 </footer>
-<script src="/cricket/assets/flags.js?v=128"></script>
-<script src="/cricket/assets/cricstat.js?v=128"></script>
-<script src="/cricket/assets/about.js?v=128"></script>
-<script src="/cricket/assets/ask.js?v=128"></script>
+<script src="/cricket/assets/flags.js?v=129"></script>
+<script src="/cricket/assets/cricstat.js?v=129"></script>
+<script src="/cricket/assets/about.js?v=129"></script>
+<script src="/cricket/assets/ask.js?v=129"></script>
 <script src="/feedback-widget.js"></script>
 </body>
 </html>

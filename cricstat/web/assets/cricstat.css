@@ -785,6 +785,8 @@ a.about-trigger[aria-current="page"] { background: rgba(255,153,51,.22); border-
 .ask-error { border-color: rgba(239,68,68,.5); }
 .ask-form { display: flex; flex-direction: column; gap: .6rem; }
 .ask-form label { font-weight: 600; }
+.ask-since { border-left: 3px solid var(--saffron); padding-left: .7rem; color: var(--soft); }
+.ask-since strong { color: var(--saffron); font-weight: 800; }
 .ask-form textarea { width: 100%; resize: vertical; font: inherit; font-size: 1rem; color: var(--text); background: var(--bg);
                      border: 1px solid var(--border); border-radius: 8px; padding: .7rem .8rem; }
 .ask-row { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; justify-content: space-between; }
