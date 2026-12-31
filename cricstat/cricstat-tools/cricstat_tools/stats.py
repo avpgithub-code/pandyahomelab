@@ -189,6 +189,10 @@ def innings_split(client: ApiClient, args: InningsSplitArgs) -> ToolResult:
 
 
 # ── leaderboard ──
+MINIMUM = ("Set only when the visitor names this minimum; otherwise leave out, and the site's "
+           "default applies.")
+
+
 class LeaderboardArgs(Args):
     kind: Literal["batting", "bowling"]
     metric: Literal["runs", "wickets", "average", "strike_rate", "economy", "hundreds", "sixes",
@@ -206,9 +210,10 @@ class LeaderboardArgs(Args):
         None, description="Rank only the innings chasing (the second innings, or a Test's "
                           "fourth) or batting first (limited overs only). For bowling, chase "
                           "means bowling to the side chasing.")
-    min_innings: Optional[int] = Field(None, ge=1)
-    min_balls: Optional[int] = Field(None, ge=1, description="Faced or bowled; 30 overs = 180.")
-    min_wickets: Optional[int] = Field(None, ge=1, description="Bowling only.")
+    min_innings: Optional[int] = Field(None, ge=1, description=MINIMUM)
+    min_balls: Optional[int] = Field(
+        None, ge=1, description="Faced or bowled; 30 overs = 180. " + MINIMUM)
+    min_wickets: Optional[int] = Field(None, ge=1, description="Bowling only. " + MINIMUM)
     sort: Optional[Literal["asc", "desc"]] = Field(
         None, description="Leave out to get the best first.")
     limit: int = Field(10, ge=1, le=20)

@@ -1,6 +1,7 @@
 # Changelog — cricstat-tools
 
 ## 0.1.0 (unreleased)
+- `leaderboard`: the minimums are described as for the visitor to set, not the model (PHL-69).
 - `team_record` head-to-head takes `date_from` and `date_to` (PHL-67).
 - `leaderboard` can rank run chases or first innings only, with `innings` (PHL-68).
 - `innings_split`: a player's batting or bowling over the innings that pass every filter (chasing or batting first, result, batting position, opponent, dates), with wickets by the dismissed batter's position (PHL-61).
