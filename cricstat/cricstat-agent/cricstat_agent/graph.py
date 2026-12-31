@@ -118,7 +118,7 @@ class Agent:
             about = memory.interpreted(about, turn.steps)
             earlier = state.get("exchanges", [])
             # With nothing looked up, a reply can only repeat what the last one said.
-            forecast = memory.from_predictor(turn.steps) or bool(
+            forecast = memory.from_predictor(turn.steps, given.text) or bool(
                 not checks.found_by(turn.steps) and earlier and earlier[-1].get("forecast"))
             exchange = {"question": state["question"], "forecast": forecast, **given.model_dump()}
             out |= {"about": about,

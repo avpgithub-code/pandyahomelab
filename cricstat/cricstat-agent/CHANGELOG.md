@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Fixed
+- A reply that states a match's win chances from the fixtures is now marked as an estimate, so the Ask page shows
+  its note. A reply that gives only dates or venues is not (PHL-60).
 - The "Did you mean ...?" line is no longer left off because a reply merely contains those words. It is left
   off only when the reply names another player it could have meant (PHL-57).
 - Old conversations and earlier days' visitor counts are deleted every hour by the service, not only when
