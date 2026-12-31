@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Changed
+- Head-to-head records can be asked over a period (PHL-67), and players can be ranked in run chases or batting
+  first (PHL-68). A reply says "on record", never "all-time", and says what can't be done in everyday words.
 - Questions about chasing, results, batting positions and top-order wickets are answered with the new
   `innings_split` lookup. The MCC Laws link is for rules questions only, and a reply never says the match records
   lack the batting order or who was out (PHL-61).

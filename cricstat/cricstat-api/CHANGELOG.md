@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added (2026-12-31, PHL-67, PHL-68)
+- `GET /v1/teams/{slug}/head-to-head` takes `from` and `to`.
+- `GET /v1/leaderboards/{kind}` takes `innings=first|chase`, with the same meaning of a chase as `innings-split`.
+
 ### Added (2026-12-31, PHL-61)
 - `GET /v1/players/{id}/innings-split`: a player's batting or bowling over the innings that pass every filter given
   (innings=first|chase, result, position, opponent, from, to). Bowling includes wickets by the dismissed batter's

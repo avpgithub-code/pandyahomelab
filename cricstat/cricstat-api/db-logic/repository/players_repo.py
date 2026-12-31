@@ -87,6 +87,16 @@ def splits(db: ServingDB, player_key: int, scope: str, by: str) -> dict:
     return out
 
 
+def innings_clause(innings_of: Optional[str]) -> str:
+    """SQL on innings atoms `a`. A chase is the second innings, or the fourth of a Test; the first
+    innings is for limited overs only."""
+    if innings_of == "chase":
+        return " AND a.innings_no = CASE a.format_key WHEN 'TEST' THEN 4 ELSE 2 END"
+    if innings_of == "first":
+        return " AND a.innings_no = 1 AND a.format_key <> 'TEST'"
+    return ""
+
+
 def innings_split(db: ServingDB, player_key: int, scope: str, kind: str, innings_of: Optional[str],
                   result: Optional[str], positions: Optional[Tuple[int, int]],
                   opponent_key: Optional[int], date_from: Optional[str],
@@ -102,10 +112,7 @@ def innings_split(db: ServingDB, player_key: int, scope: str, kind: str, innings
     if result:
         join = (" JOIN team_results t ON t.match_key = a.match_key AND t.team_key = a.team_key")
         where, args = where + " AND t.outcome = ?", args + [result]
-    if innings_of == "chase":
-        where += " AND a.innings_no = CASE a.format_key WHEN 'TEST' THEN 4 ELSE 2 END"
-    elif innings_of == "first":
-        where += " AND a.innings_no = 1 AND a.format_key <> 'TEST'"
+    where += innings_clause(innings_of)
     if positions:
         where, args = where + " AND a.batting_position BETWEEN ? AND ?", args + list(positions)
     if opponent_key is not None:

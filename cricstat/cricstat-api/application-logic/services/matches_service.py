@@ -193,7 +193,8 @@ def leaderboard(db: ServingDB, kind: str, metric: str, scope: Optional[str], g: 
                 date_from: Optional[str], date_to: Optional[str], limit: Optional[int],
                 phase: Optional[str] = None, min_innings: Optional[int] = None,
                 min_balls: Optional[int] = None, min_wickets: Optional[int] = None,
-                sort: Optional[str] = None) -> Tuple[List[dict], dict, dict]:
+                sort: Optional[str] = None,
+                innings_of: Optional[str] = None) -> Tuple[List[dict], dict, dict]:
     """(rows, metric definitions, qualification): the qualification is what a player needed to be
     listed, whether the caller asked for it or the API applied its own minimum."""
     boards = matches_repo.BOARDS[kind]
@@ -201,6 +202,8 @@ def leaderboard(db: ServingDB, kind: str, metric: str, scope: Optional[str], g: 
         raise BadFilter("metric for %s is one of %s" % (kind, ", ".join(boards)))
     if sort not in (None, "asc", "desc"):
         raise BadFilter("sort is asc or desc")
+    if innings_of not in (None, "first", "chase"):
+        raise BadFilter("innings is first or chase")
     scope = db.scopes().check(scope) if scope else None
     if phase:
         _check_phase(db, metric, scope, phase)
@@ -213,7 +216,7 @@ def leaderboard(db: ServingDB, kind: str, metric: str, scope: Optional[str], g: 
     if kind == "bowling" and scope and db.scopes().family(scope) == "multi_day":
         floor = MULTI_DAY_MIN_BALLS
     rows = matches_repo.leaders(db, kind, metric, scope, g, d_from, d_to, phase, minimums, floor,
-                                sort or board.best_first, limit)
+                                sort or board.best_first, limit, innings_of)
     out = []
     for r in rows:
         row = {"player_id": r["player_id"], "name": r["name"], "team": r["team"],

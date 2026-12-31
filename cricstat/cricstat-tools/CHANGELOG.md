@@ -1,6 +1,8 @@
 # Changelog — cricstat-tools
 
 ## 0.1.0 (unreleased)
+- `team_record` head-to-head takes `date_from` and `date_to` (PHL-67).
+- `leaderboard` can rank run chases or first innings only, with `innings` (PHL-68).
 - `innings_split`: a player's batting or bowling over the innings that pass every filter (chasing or batting first, result, batting position, opponent, dates), with wickets by the dismissed batter's position (PHL-61).
 - `resolve_player`: "Athapaththu" or "Atapattu" alone means Marvan and offers Chamari (Chamari when women's cricket is asked for), and both are found under either spelling (PHL-41).
 - `resolve_player`: when the chosen player is listed under a different name from the one searched, the result says it is the same person (PHL-40).

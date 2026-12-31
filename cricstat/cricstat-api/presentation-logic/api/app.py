@@ -259,8 +259,11 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
 
     @app.get("/v1/teams/{slug}/head-to-head")
     def h2h(request: Request, slug: str, scope: Optional[str] = None,
-            opponent: Optional[str] = None):
-        return envelope(request, *teams_service.head_to_head(db, slug, scope, opponent))
+            opponent: Optional[str] = None,
+            date_from: Optional[str] = Query(None, alias="from"),
+            date_to: Optional[str] = Query(None, alias="to")):
+        return envelope(request, *teams_service.head_to_head(db, slug, scope, opponent,
+                                                             date_from, date_to))
 
     @app.get("/v1/teams/{slug}/home-away")
     def home_away(request: Request, slug: str, scope: Optional[str] = None):
@@ -308,13 +311,14 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
                     min_innings: Optional[int] = Query(None, ge=1),
                     min_balls: Optional[int] = Query(None, ge=1),
                     min_wickets: Optional[int] = Query(None, ge=1),
-                    sort: Optional[str] = None, limit: Optional[int] = None):
+                    sort: Optional[str] = None, limit: Optional[int] = None,
+                    innings: Optional[str] = None):
         if kind not in ("batting", "bowling"):
             raise NotFound("leaderboards are batting or bowling")
         metric = metric or ("runs" if kind == "batting" else "wickets")
         data, defs, qualification = matches_service.leaderboard(
             db, kind, metric, scope, gender, date_from, date_to, limit, phase, min_innings,
-            min_balls, min_wickets, sort)
+            min_balls, min_wickets, sort, innings)
         return envelope(request, data, defs, extra_filters={"metric": metric},
                         extra_meta={"qualification": qualification})
 

@@ -125,14 +125,16 @@ def results(db: ServingDB, slug: str, scope: Optional[str], date_from: Optional[
     return out, {}, len(rows) > limit
 
 
-def head_to_head(db: ServingDB, slug: str, scope: Optional[str], opponent: Optional[str]
+def head_to_head(db: ServingDB, slug: str, scope: Optional[str], opponent: Optional[str],
+                 date_from: Optional[str] = None, date_to: Optional[str] = None
                  ) -> Tuple[List[dict], dict]:
     t = _team(db, slug)
     scope = _scope(db, scope)
     opp_key = _team(db, opponent)["team_key"] if opponent else None
     slugs = team_slugs(db)
+    d_from, d_to = dates(date_from, date_to)
     out = []
-    for r in teams_repo.head_to_head(db, t["team_key"], scope, opp_key):
+    for r in teams_repo.head_to_head(db, t["team_key"], scope, opp_key, d_from, d_to):
         row = _with_pct({k: r[k] for k in ("matches",) + _RESULT})
         row.update(format=r["format_key"], last_played=r["last_played"],
                    last_outcome=r["last_outcome"],

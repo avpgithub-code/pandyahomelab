@@ -266,7 +266,7 @@ def test_the_cap_stops_a_run_and_it_goes_on_later(snap, tmp_path):
         go(snap, tmp_path, settings=PAID, cap=1.0)
     with pytest.raises(SettingsError, match="--paid and --cap"):
         go(snap, tmp_path, settings=PAID, paid=True)
-    cap = 0.10
+    cap = 0.11                          # room for one request, not for all four
     end = go(snap, tmp_path, settings=PAID, paid=True, cap=cap)
     before = results(tmp_path)
     ledger = Ledger(tmp_path / "spend-fake.jsonl", cap)

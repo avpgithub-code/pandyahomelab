@@ -599,3 +599,32 @@ SELECT SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE nam
 WHERE has_deliveries = 1 AND format_key IN ('TEST', 'ODI', 'T20I') AND (SELECT team_key FROM teams WHERE name = 'Bangladesh' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
 GROUP BY format_key ORDER BY SUM(result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Bangladesh' AND gender = 'male' AND team_type = 'international')) * 100.0 / SUM(result <> 'no_result') DESC LIMIT 1"""
 tool = { name = "team_record", args = { team = "bangladesh-men" }, get = "record[format=ODI].win_pct" }
+
+
+# PHL-67: a head-to-head record over a period.
+
+[[case]]
+id = "india-australia-odi-since-2015"
+topic = "teams"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "India vs Australia in men's ODIs since 2015"
+[[case.expect.facts]]
+label = "won"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI' AND start_date >= '2015-01-01'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-men", view = "head_to_head", scope = "ODI", opponent = "australia-men", date_from = "2015-01-01" }, get = "head_to_head.0.won" }
+[[case.expect.facts]]
+label = "lost"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI' AND start_date >= '2015-01-01'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'win' AND winner_key <> (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international')"""
+tool = { name = "team_record", args = { team = "india-men", view = "head_to_head", scope = "ODI", opponent = "australia-men", date_from = "2015-01-01" }, get = "head_to_head.0.lost" }

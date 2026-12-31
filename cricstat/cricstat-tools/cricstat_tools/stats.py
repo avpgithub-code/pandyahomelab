@@ -202,6 +202,10 @@ class LeaderboardArgs(Args):
     date_to: Optional[Date] = Field(None, description=DATE)
     phase: Optional[Literal["powerplay", "middle", "death"]] = Field(
         None, description="Needs one limited-overs scope. Not for hundreds, sixes or dots.")
+    innings: Optional[Literal["first", "chase"]] = Field(
+        None, description="Rank only the innings chasing (the second innings, or a Test's "
+                          "fourth) or batting first (limited overs only). For bowling, chase "
+                          "means bowling to the side chasing.")
     min_innings: Optional[int] = Field(None, ge=1)
     min_balls: Optional[int] = Field(None, ge=1, description="Faced or bowled; 30 overs = 180.")
     min_wickets: Optional[int] = Field(None, ge=1, description="Bowling only.")
@@ -220,8 +224,8 @@ BOARD_KEYS = {
 def leaderboard(client: ApiClient, args: LeaderboardArgs) -> ToolResult:
     rows, meta = client.get(
         "/v1/leaderboards/" + args.kind, metric=args.metric, scope=args.scope, gender=args.gender,
-        phase=args.phase, min_innings=args.min_innings, min_balls=args.min_balls,
-        min_wickets=args.min_wickets, sort=args.sort, limit=args.limit,
+        phase=args.phase, innings=args.innings, min_innings=args.min_innings,
+        min_balls=args.min_balls, min_wickets=args.min_wickets, sort=args.sort, limit=args.limit,
         **{"from": args.date_from, "to": args.date_to})
     if not rows:
         return ToolResult(status="not_found", meta=meta, data={
@@ -236,7 +240,7 @@ def leaderboard(client: ApiClient, args: LeaderboardArgs) -> ToolResult:
     kept, short = fit(ranked, args.limit, 5500)
     return _warn_if_all(ToolResult(status="ok", meta=meta, truncated=short, data={
         "kind": args.kind, "metric": args.metric, "scope": args.scope,
-        "gender": args.gender or "any",
+        "gender": args.gender or "any", "innings": args.innings or "all",
         "qualification": meta["qualification"], "players": kept}), args.scope)
 
 
@@ -268,7 +272,8 @@ class TeamRecordArgs(Args):
     view: Literal["record", "head_to_head", "results"] = Field(
         "record", description="record: won and lost, by format or in one scope; for a total over "
                               "a period (since 2023, in 2024) use this with a scope and date_from. "
-                              "head_to_head: the same against each opponent. results: only the "
+                              "head_to_head: the same against each opponent, over a period too "
+                              "(date_from, date_to). results: only the "
                               "matches newest first with match ids (at most 10); to find one "
                               "particular match give date_from and date_to for its day, "
                               "otherwise you get only the latest few; never add them up to "
@@ -276,7 +281,7 @@ class TeamRecordArgs(Args):
     scope: Optional[Scope] = Field(None, description=SCOPE + " Leave out for every format.")
     opponent: Optional[TeamSlug] = Field(None, description="Only with view=head_to_head. " + TEAM)
     date_from: Optional[Date] = Field(
-        None, description="Not with view=head_to_head; view=record also needs a scope. "
+        None, description="view=record also needs a scope. "
                     "With view=results, set both dates to the match day to find that match. "
                     + DATE)
     date_to: Optional[Date] = Field(None, description="As date_from.")
@@ -286,11 +291,7 @@ class TeamRecordArgs(Args):
 
 def team_record(client: ApiClient, args: TeamRecordArgs) -> ToolResult:
     if args.opponent and args.view != "head_to_head":
-        raise ToolError("unsupported", "opponent works only with view=head_to_head, which covers "
-                                       "all dates.")
-    if (args.date_from or args.date_to) and args.view == "head_to_head":
-        raise ToolError("unsupported", "head_to_head covers all dates; it can't be limited to a "
-                                       "period.")
+        raise ToolError("unsupported", "opponent works only with view=head_to_head.")
     if args.limit and args.view != "results":
         raise ToolError("unsupported", "limit works only with view=results.")
     path = "/v1/teams/%s/" % args.team
@@ -300,7 +301,8 @@ def team_record(client: ApiClient, args: TeamRecordArgs) -> ToolResult:
         rows = [tidy(r, ("format",) + RESULT_COUNTS) for r in rows]
         kept, short = fit(rows, 20)
     elif args.view == "head_to_head":
-        rows, meta = client.get(path + "head-to-head", scope=args.scope, opponent=args.opponent)
+        rows, meta = client.get(path + "head-to-head", scope=args.scope, opponent=args.opponent,
+                                **window)
         rows = [dict({"opponent": r["opponent"]["name"], "slug": r["opponent"]["slug"]},
                      **tidy(r, ("format",) + RESULT_COUNTS + ("last_played", "last_outcome")))
                 for r in sorted(rows, key=lambda r: -r["matches"])]
@@ -316,6 +318,9 @@ def team_record(client: ApiClient, args: TeamRecordArgs) -> ToolResult:
             "reason": "No matches for %r with these filters." % args.team})
     data = {"team": args.team, "view": args.view, "scope": args.scope or "every format",
             args.view: kept}
+    if args.view == "head_to_head":             # say which period the counts are for
+        data.update({k: v for k, v in (("date_from", args.date_from),
+                                       ("date_to", args.date_to)) if v})
     if args.view == "results" and (args.date_from or args.date_to):
         data["note"] = ("These are only the latest matches in that period, not all of them. For "
                         "how many were won or lost over the period, call view=record with a "
@@ -463,7 +468,8 @@ INNINGS_SPLIT = Tool(
 LEADERBOARD = Tool(
     "leaderboard",
     "Players ranked by one batting or bowling measure, for 'who has the most' and 'who is the "
-    "best' questions. Always give the qualification with the answer: it is the minimum a player "
+    "best' questions, including in run chases or batting first (innings). "
+    "Always give the qualification with the answer: it is the minimum a player "
     "needed to be listed. latest_team is the team of the player's latest match, not necessarily "
     "the one they played for in this list.",
     LeaderboardArgs, leaderboard)
