@@ -21,7 +21,7 @@ else:
     WEB = os.path.join(CRICSTAT, "tools", "staging", "web")
     if not os.path.isdir(WEB):
         shutil.copytree(os.path.join(CRICSTAT, "web"), WEB)
-V = "131"
+V = "132"
 # P1.6 ships in two parts: False = the approved non-predictor pages only (nav "ODI WC 2027 soon", no predictor page,
 # no model numbers on the map, no predictor rows on the licences page). True at the full P1.6 deploy.
 PREDICTOR_LIVE = os.environ.get("CRICSTAT_PREDICTOR_LIVE", "1") == "1"   # live since the P1.6 launch; CRICSTAT_PREDICTOR_LIVE=0 builds the old partial set
@@ -524,15 +524,15 @@ LIC = '''<header class="hero left"><div class="wrap">
 # ── Ask the Analyst (PHL-55). The script is assets/ask.js; the API is Nginx's /cricket/ask/api/.
 ASK = '''<section class="section" aria-labelledby="ask-title"><div class="wrap ask">
   <div class="ask-main">
-    <div class="ask-head"><h1 id="ask-title" class="section-title">Ask the Analyst</h1></div>
-    <p class="section-desc">Ask about cricket in plain English. An AI model looks up cricstat's ball-by-ball data and answers from what it finds.</p>
-    <ol id="ask-log" class="ask-log" aria-label="Your questions and the replies"></ol>
-    <p id="ask-status" class="cs-sr" role="status"></p>
-    <template id="ask-run-tpl"><div class="ask-run" aria-hidden="true">
+    <div class="ask-head" id="ask-head"><h1 id="ask-title" class="section-title">Ask the Analyst</h1>
+    <div class="ask-run" aria-hidden="true">
       <svg class="ask-bowler" viewBox="0 0 36 48" width="36" height="48" focusable="false"><circle cx="18" cy="9" r="5"/><path d="M18 14L17 30L9 46M17 30L26 46M18 18L28 24"/><path class="ask-arm" d="M18 18V4"/></svg>
       <span class="ask-ball"></span>
       <svg class="ask-batter" viewBox="0 0 44 48" width="44" height="48" focusable="false"><path class="ask-stumps" d="M35 29V46M39 29V46M43 29V46"/><circle cx="24" cy="9" r="5"/><path d="M24 14L25 30L19 46M25 30L31 46M24 18L18 25"/><path class="ask-bat" d="M18 25L15 44"/></svg>
-    </div></template>
+    </div></div>
+    <p class="section-desc">Ask about cricket in plain English. An AI model looks up cricstat's ball-by-ball data and answers from what it finds.</p>
+    <ol id="ask-log" class="ask-log" aria-label="Your questions and the replies"></ol>
+    <p id="ask-status" class="cs-sr" role="status"></p>
     <noscript><p class="card">Ask the Analyst needs JavaScript.</p></noscript>
     <form id="ask-form" class="card ask-form">
       <label for="ask-q">Your question</label>

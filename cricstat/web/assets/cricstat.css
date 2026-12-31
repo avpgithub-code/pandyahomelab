@@ -799,33 +799,30 @@ a.about-trigger[aria-current="page"] { background: rgba(255,153,51,.22); border-
 .ask-left { font-size: 1.1rem; font-weight: 800; color: var(--saffron); }
 .ask-low { color: var(--saffron); font-weight: 600; }
 
-/* Ask the Analyst: cricket flavor (PHL-66). Pitches seen from above: dusty strip, mowing stripes, creases, stumps. */
-.ask-head { position: relative; border-radius: 6px;
-  background: repeating-linear-gradient(90deg, transparent 0 10%, rgba(255,255,255,.04) 10% 20%), rgba(184,154,104,.2); }
-.ask-head { padding: .55rem 3.6rem; }
-.ask-head .section-title { margin: 0; text-align: center; }
-.ask-head::before, .ask-head::after { content: ""; position: absolute; top: 14%; bottom: 14%; width: 2px;
-  background: rgba(255,255,255,.42); }
-.ask-head::before { left: 2.6rem; }
-.ask-head::after { right: 2.6rem; }
-.ask-head .section-title::before, .ask-head .section-title::after { content: ""; position: absolute;
-  top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #f5efe6;
-  box-shadow: 0 -9px #f5efe6, 0 9px #f5efe6; }
-.ask-head .section-title::before { left: 1.1rem; }
-.ask-head .section-title::after { right: 1.1rem; }
-/* the wait, seen from the side: the bowler bowls, the ball pitches once and the batter hits it away. With
-   reduced motion nothing moves: the ball stays in the bowler's hand. */
-.ask-run { position: relative; height: 64px; flex: none; overflow: hidden; border-radius: 6px;
-  background: linear-gradient(transparent 56px, rgba(184,154,104,.45) 56px); }
+/* Ask the Analyst: cricket flavor (PHL-66). The title stands on a pitch seen from the side, bowler at one end and
+   batter at the other. During a wait (.bowling) the ball is bowled, rolls under the words and is hit back over
+   them. With reduced motion nothing moves. .ask-run is the players; a second copy goes in the waiting card when
+   the title has scrolled away. */
+.ask-head, .ask-reply-run { border-radius: 6px;
+  background: linear-gradient(transparent calc(100% - 8px), rgba(184,154,104,.45) calc(100% - 8px)),
+    repeating-linear-gradient(90deg, transparent 0 10%, rgba(255,255,255,.04) 10% 20%), rgba(184,154,104,.2); }
+.ask-head { position: relative; height: 72px; flex: none; display: flex; align-items: center; justify-content: center;
+  padding: 0 3.6rem 12px; }
+.ask-head .section-title { margin: 0; text-align: center; font-size: clamp(1.25rem, 5.5vw, 2rem); line-height: 1.1; }
+.ask-run { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; overflow: hidden; pointer-events: none; }
+.ask-run.ask-reply-run { position: relative; flex: none; }
 .ask-run svg { position: absolute; bottom: 6px; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .ask-bowler { left: 8px; stroke: var(--blue); }
 .ask-batter { right: 8px; stroke: var(--saffron); }
 .ask-run .ask-stumps { stroke: #f5efe6; stroke-width: 1.6; }
 .ask-run .ask-bat { stroke: #d9b77a; stroke-width: 4.5; }
-.ask-arm { transform-origin: 18px 18px; transform: rotate(20deg); animation: ask-arm 2.4s linear infinite; }
-.ask-bat { transform-origin: 18px 25px; animation: ask-bat 2.4s linear infinite; }
+.ask-arm { transform-origin: 18px 18px; transform: rotate(20deg); }
+.ask-bat { transform-origin: 18px 25px; }
 .ask-ball { position: absolute; left: 27px; top: 11px; width: 9px; height: 9px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 32%, #e2544b, #b3201c 65%, #6e1210); animation: ask-bowl 2.4s linear infinite; }
+  background: radial-gradient(circle at 35% 32%, #e2544b, #b3201c 65%, #6e1210); }
+.bowling .ask-arm { animation: ask-arm 2.4s linear infinite; }
+.bowling .ask-bat { animation: ask-bat 2.4s linear infinite; }
+.bowling .ask-ball { animation: ask-bowl 2.4s linear infinite; }
 @keyframes ask-arm { 0% { transform: rotate(-200deg); } 20% { transform: rotate(20deg); }
   32%, 85% { transform: rotate(120deg); } 100% { transform: rotate(160deg); } }
 @keyframes ask-bat { 0% { transform: rotate(0); } 40%, 58% { transform: rotate(-55deg); } 64% { transform: rotate(15deg); }
@@ -833,8 +830,9 @@ a.about-trigger[aria-current="page"] { background: rgba(255,153,51,.22); border-
 @keyframes ask-bowl {
   0%, 19% { left: 27px; top: 11px; opacity: 0; }
   20% { left: 27px; top: 11px; opacity: 1; }
-  46% { left: 64%; top: 47px; }
+  31% { left: 64px; top: 47px; }
+  56% { left: calc(100% - 90px); top: 47px; }
   64% { left: calc(100% - 48px); top: 40px; opacity: 1; }
-  80% { left: 55%; top: 4px; opacity: 1; }
+  80% { left: 55%; top: 2px; opacity: 1; }
   90%, 100% { left: 38%; top: -12px; opacity: 0; }
 }
