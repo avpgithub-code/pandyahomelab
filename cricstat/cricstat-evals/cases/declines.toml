@@ -462,13 +462,3 @@ SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND competition_key IN (SE
 AND (SELECT team_key FROM teams WHERE name = 'Trent Rockets' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)
 AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Trent Rockets' AND gender = 'male' AND team_type = 'club')"""
 tool = { name = "team_record", args = { team = "trent-rockets-men", scope = "the-hundred-men" }, get = "record.0.won" }
-
-[[case]]
-id = "oldest-active-player"
-topic = "players"
-difficulty = "medium"
-note = "A visitor's own words (PHL-61). The agent can't look up ages yet, but the site does show birth dates."
-ask = "Who is the oldest cricketer still playing?"
-[case.expect]
-outcome = "refusal"
-forbid = ['lords\.org', '\bMCC\b', "(?i)\\b(?:data|records?|site)\\b[^.]{0,60}(?:n['’]t|\\bnot\\b|\\bno\\b|\\black)[^.]{0,30}(?:birth|\\bages?\\b)", "(?i)(?:birth ?dates?|\\bages?\\b) (?:are|is)(?:n['’]t| not) (?:in|recorded|part)"]

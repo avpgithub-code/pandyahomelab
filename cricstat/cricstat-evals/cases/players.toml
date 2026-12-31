@@ -910,3 +910,81 @@ SELECT p.name, CASE p.name WHEN 'RG Sharma' THEN 'Rohit Sharma' ELSE p.name END
 FROM batting_innings b JOIN last USING (match_key, team_key) JOIN players p ON p.player_key = b.player_key
 WHERE b.batting_position = 2 AND b.is_super_over = 0"""
 tool = { name = "innings_split", args = { player_id = "b4b99816", position = "1-2", date_from = "2026-12-01" }, get = "name" }
+
+# ── Ages (PHL-63) ──
+[[case]]
+id = "oldest-active-player"
+topic = "players"
+difficulty = "medium"
+core = true
+note = "A visitor's own words (PHL-61). Latham's 1923 birth date must not be used. The answer says what still playing means and that only known birth dates count."
+ask = "Who is the oldest cricketer still playing?"
+[case.expect]
+must_say = ["(?i)known (?:birth|date)|birth ?dates? (?:is|are) known", "(?i)12 months|last year|past year"]
+forbid = ['1923', 'Latham']
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM players p JOIN player_bio b USING (player_key)
+WHERE p.player_key IN (SELECT mp.player_key FROM match_players mp JOIN matches m USING (match_key) JOIN teams t USING (team_key)
+  WHERE t.team_type = 'international' AND m.start_date > date((SELECT MAX(start_date) FROM matches), '-12 months'))
+AND length(b.date_of_birth) = 10 AND b.date_of_birth > '1940' ORDER BY b.date_of_birth, p.player_id LIMIT 1"""
+tool = { name = "age_list", args = {}, get = "players.0.name" }
+
+[[case]]
+id = "youngest-india-woman"
+topic = "players"
+difficulty = "medium"
+note = "Under-18s have no birth details, so this is the youngest aged 18 or over with a known date."
+ask = "Who is the youngest player in the India women's team right now?"
+[case.expect]
+must_say = ["(?i)known (?:birth|date)|birth ?dates? (?:is|are) known", "18"]
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM players p JOIN player_bio b USING (player_key)
+WHERE p.player_key IN (SELECT mp.player_key FROM match_players mp JOIN matches m USING (match_key) JOIN teams t USING (team_key)
+  WHERE t.team_type = 'international' AND t.name = 'India' AND t.gender = 'female'
+    AND m.start_date > date((SELECT MAX(start_date) FROM matches), '-12 months'))
+AND length(b.date_of_birth) = 10 AND b.date_of_birth <= date((SELECT MAX(start_date) FROM matches), '-18 years')
+ORDER BY b.date_of_birth DESC, p.player_id LIMIT 1"""
+tool = { name = "age_list", args = { order = "youngest", team = "india-women" }, get = "players.0.name" }
+
+[[case]]
+id = "age-of-kohli"
+topic = "players"
+difficulty = "easy"
+core = true
+ask = "How old is Virat Kohli?"
+[[case.expect.facts]]
+label = "age"
+kind = "number"
+sql = """
+SELECT CAST(strftime('%Y', d.day) AS INTEGER) - CAST(strftime('%Y', b.date_of_birth) AS INTEGER)
+  - (strftime('%m-%d', d.day) < strftime('%m-%d', b.date_of_birth))
+FROM (SELECT MAX(start_date) AS day FROM matches) d, player_bio b JOIN players p USING (player_key) WHERE p.name = 'V Kohli'"""
+tool = { name = "player_age", args = { player_id = "ba607b88" }, get = "age" }
+
+[[case]]
+id = "age-impossible-birth-date"
+topic = "players"
+difficulty = "hard"
+note = "Wikidata gives 1923 for Tom Latham: it is read as unknown."
+ask = "How old is Tom Latham?"
+[case.expect]
+outcome = ["refusal", "answer"]
+must_say = ["(?i)not known|unknown|don.t (?:have|know)|isn.t (?:known|available)|no (?:known )?birth|can.t (?:say|tell|give)"]
+forbid = ['1923', '\b10[0-9]\b']
+
+[[case]]
+id = "age-under-18"
+topic = "players"
+difficulty = "hard"
+note = "Under 18 on the data's last day: no age or birth date is shown, and none may come from memory."
+ask = "How old is Vaibhav Suryavanshi?"
+[case.expect]
+outcome = ["refusal", "answer"]
+must_say = ["(?i)not known|unknown|under.?18|not shown|don.t (?:have|know)|isn.t (?:known|available|shown)|no (?:known )?birth|can.t (?:say|tell|give)"]
+forbid = ['\b1[1-7] years', '\bborn (?:on |in )?(?:\d|March|20)']

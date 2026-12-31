@@ -14,6 +14,31 @@ def identity(db: ServingDB, player_id: str) -> Optional[dict]:
                   " WHERE p.player_id = ?", (player_id,))
 
 
+def active_internationals(db: ServingDB, since: str, gender: Optional[str],
+                          team_key: Optional[int], format_key: Optional[str]) -> List[dict]:
+    """One row per player and international side with a match after `since`, latest first, with the
+    birth date and the span of the whole career."""
+    where, args = "m.start_date > ? AND t.team_type = 'international'", [since]
+    for column, value in (("m.gender", gender), ("mp.team_key", team_key),
+                          ("m.format_key", format_key)):
+        if value is not None:
+            where, args = where + " AND %s = ?" % column, args + [value]
+    return db.all(
+        "WITH a AS (SELECT mp.player_key, mp.team_key, m.gender, MAX(m.start_date) AS last_match"
+        " FROM matches m JOIN match_players mp USING (match_key)"
+        " JOIN teams t ON t.team_key = mp.team_key WHERE %s"
+        " GROUP BY mp.player_key, mp.team_key, m.gender)"
+        " SELECT p.player_id, p.name, b.full_name AS wd_name, b.date_of_birth, a.gender,"
+        " t.name AS team, a.last_match,"
+        " (SELECT MIN(first_date) FROM player_career c WHERE c.player_key = a.player_key)"
+        "  AS first_date,"
+        " (SELECT MAX(last_date) FROM player_career c WHERE c.player_key = a.player_key)"
+        "  AS last_date"
+        " FROM a JOIN players p USING (player_key) JOIN teams t ON t.team_key = a.team_key"
+        " LEFT JOIN player_bio b ON b.player_key = a.player_key"
+        " ORDER BY a.last_match DESC, p.player_id" % where, args)
+
+
 def teams(db: ServingDB, player_key: int) -> List[dict]:
     return db.all("SELECT t.name, t.gender, t.team_type, pt.matches, pt.first_date, pt.last_date"
                   " FROM player_teams pt JOIN teams t USING (team_key)"
