@@ -21,7 +21,7 @@ else:
     WEB = os.path.join(CRICSTAT, "tools", "staging", "web")
     if not os.path.isdir(WEB):
         shutil.copytree(os.path.join(CRICSTAT, "web"), WEB)
-V = "127"
+V = "128"
 # P1.6 ships in two parts: False = the approved non-predictor pages only (nav "ODI WC 2027 soon", no predictor page,
 # no model numbers on the map, no predictor rows on the licences page). True at the full P1.6 deploy.
 PREDICTOR_LIVE = os.environ.get("CRICSTAT_PREDICTOR_LIVE", "1") == "1"   # live since the P1.6 launch; CRICSTAT_PREDICTOR_LIVE=0 builds the old partial set
@@ -55,7 +55,7 @@ HEAD = '''<!DOCTYPE html>
     {nav_predictor}
     {nav_ask}
     {nav_method}
-    <li><a href="/cricket/licences/"{c_licences}>Licences</a></li>
+    <li><a href="/cricket/licences/"{c_licences}>Licenses</a></li>
   </ul>
   <a class="about-trigger" href="/cricket/about/" data-about{c_about}><span aria-hidden="true">ⓘ</span> About cricstat</a>
 </nav>
@@ -65,7 +65,7 @@ FOOT = '''</main>
 <footer class="site-foot">
   <p>Match data from Cricsheet (cricsheet.org), used under the Open Data Commons Attribution License 1.0.</p>
   <p>Not affiliated with or endorsed by Cricsheet, the ICC or any cricket board. Statistics are derived from the source data and may differ from official records.</p>
-  <p><a href="/cricket/licences/">Data &amp; licences</a> · <a href="/privacy/">Privacy</a> · <a href="/cricket/about/">How cricstat was built</a> · <a href="/">pandyaHomeLab</a> · Built by <a href="/">Archit Pandya</a></p>
+  <p><a href="/cricket/licences/">Data &amp; licenses</a> · <a href="/privacy/">Privacy</a> · <a href="/cricket/about/">How cricstat was built</a> · <a href="/">pandyaHomeLab</a> · Built by <a href="/">Archit Pandya</a></p>
 </footer>
 <script src="/cricket/assets/flags.js?v={v}"></script>
 <script src="/cricket/assets/cricstat.js?v={v}"></script>
@@ -471,7 +471,7 @@ if PREDICTOR_LIVE:
                              "about": ["Elo rating", "Monte Carlo simulation", "Calibration", "Backtesting"], "author": ARCHIT}))
 
 LIC = '''<header class="hero left"><div class="wrap">
-  <div class="eyebrow"><span class="dot"></span>Data &amp; licences</div>
+  <div class="eyebrow"><span class="dot"></span>Data &amp; licenses</div>
   <h1 style="font-size:clamp(2rem,5vw,3rem)">Where the numbers come from</h1>
   <p class="subtitle">Open data, credited; what it covers and what it doesn't; and how your privacy is kept.</p>
 </div></header>
@@ -484,17 +484,17 @@ LIC = '''<header class="hero left"><div class="wrap">
   <div class="card tablecard">
     <div class="card-head"><h2>Sources</h2></div>
     <div class="scroll"><table>
-      <thead><tr><th scope="col" class="txt">Source</th><th scope="col" class="txt">Used for</th><th scope="col" class="txt">Licence</th></tr></thead>
+      <thead><tr><th scope="col" class="txt">Source</th><th scope="col" class="txt">Used for</th><th scope="col" class="txt">License</th></tr></thead>
       <tbody>
         <tr><td class="txt">Cricsheet match data</td><td class="txt">Ball-by-ball data for every match on these pages (men's and women's, 2001–present)</td><td class="txt">ODC-BY 1.0 · attribution required</td></tr>
         <tr><td class="txt">Cricsheet Register</td><td class="txt">Player identities and name variants used for search</td><td class="txt">ODC-BY 1.0 · attribution required</td></tr>
         <tr><td class="txt">Wikidata</td><td class="txt">Players' full names, dates and places of birth, matched only by their ESPNcricinfo id (never by name)</td><td class="txt">CC0 · no attribution required, credited anyway</td></tr>
-        <tr><td class="txt">Wikimedia Commons</td><td class="txt">Player photos: a small copy of each image, served from this site, with its author, licence and file page shown next to it</td><td class="txt">Public domain, CC0, CC BY, CC BY-SA or GODL-India, per photo</td></tr>
+        <tr><td class="txt">Wikimedia Commons</td><td class="txt">Player photos: a small copy of each image, served from this site, with its author, license and file page shown next to it</td><td class="txt">Public domain, CC0, CC BY, CC BY-SA or GODL-India, per photo</td></tr>
         <tr><td class="txt">Wikimedia Commons</td><td class="txt">National flags, used unaltered at their official proportions and only to identify national teams (<a href="#flag-sources">source of each flag</a>)</td><td class="txt">Public domain (or CC0)</td></tr>
         <tr><td class="txt">Wikipedia</td><td class="txt">For the ODI World Cup 2027 predictor: Afghanistan men's ODI results (results only, each checked against a second Wikipedia source and reviewed; Cricsheet withholds these matches), and the 2027 World Cup's format, schedule, start times and venue capacities. Facts only; no Wikipedia text is reproduced</td><td class="txt">CC BY-SA 4.0 · <a href="https://en.wikipedia.org/wiki/2027_Cricket_World_Cup">2027 Cricket World Cup</a>, <a href="https://en.wikipedia.org/wiki/Afghanistan_national_cricket_team">Afghanistan national cricket team</a>, and the yearly "International cricket in …" pages</td></tr>
         <tr><td class="txt">Wikimedia Commons</td><td class="txt">Photos of the 2027 World Cup grounds (and one from Flickr), served from this site, each credited on the predictor page (<a href="#venue-photos">source of each photo</a>)</td><td class="txt">Public domain (incl. the Public Domain Mark), CC BY or CC BY-SA, per photo</td></tr>
         <tr><td class="txt">Natural Earth</td><td class="txt">Country shapes for the cricket world map (1:10m, with borders as India officially shows them), simplified and served from this site</td><td class="txt">Public domain · <a href="https://www.naturalearthdata.com/about/terms-of-use/">terms of use</a></td></tr>
-        <tr><td class="txt">Chart.js</td><td class="txt">Charts, served from this site (<a href="/vendor/chart.js-4.4.0/LICENSE">licence text</a>)</td><td class="txt">MIT</td></tr>
+        <tr><td class="txt">Chart.js</td><td class="txt">Charts, served from this site (<a href="/vendor/chart.js-4.4.0/LICENSE">license text</a>)</td><td class="txt">MIT</td></tr>
       </tbody>
     </table></div>
     <p class="tiny muted" style="padding:0 1.3rem 1.1rem">Photos are resized copies of the Commons originals and are not otherwise changed (the profile frame only crops what is shown). Photos under the Government Open Data License – India (GODL-India, mostly from the Press Information Bureau) are credited as it requires and imply no endorsement by the Government of India. Players under 18 are shown without a photo or birth details. Published figures from public records, including Wikipedia, are used privately to cross-check our numbers and are not reproduced here.</p>
@@ -591,8 +591,8 @@ def flag_sources():
             .replace("@@NVENUES@@", str(len(venues))).replace("@@VENUES@@", vitems))
 
 
-page("licences/index.html", "/cricket/licences/", "Data & licences — cricstat | pandyaHomeLab",
-     "Where cricstat's data comes from, its licences, what it covers, privacy and disclaimers.", "licences", flag_sources(), [])
+page("licences/index.html", "/cricket/licences/", "Data & licenses — cricstat | pandyaHomeLab",
+     "Where cricstat's data comes from, its licenses, what it covers, privacy and disclaimers.", "licences", flag_sources(), [])
 
 # /cricket/about/ — the About drawer's story as a real page, rendered from the same about.json at build time,
 # so search engines (which never open the drawer) can read it. Section ids are anchors (#predictor, #analyst…).

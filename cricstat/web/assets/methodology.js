@@ -227,7 +227,7 @@
         item("🧩", "What it doesn't know.", s.not_used), item("†", "Afghanistan.", s.afghanistan),
         item("📅", "Data.", s.data), item("🎟️", "Qualifier places.", s.qualifier)]),
       h("p", { class: "small dim" }, ["See the forecast itself on the ", h("a", { href: "/cricket/predictor/" }, "ODI World Cup 2027 predictor"),
-        ", and where every number comes from on ", h("a", { href: "/cricket/licences/" }, "Data & licences"), "."])]);
+        ", and where every number comes from on ", h("a", { href: "/cricket/licences/" }, "Data & licenses"), "."])]);
   }
 
   // Hero mini calibration plot: the live model's real reliability bins on the perfect-calibration diagonal.
