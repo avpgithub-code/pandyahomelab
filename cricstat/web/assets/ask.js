@@ -92,7 +92,7 @@
     busy = true;
     send.disabled = fresh.disabled = true;
     const steps = h("ul", { class: "ask-steps" });
-    const run = h("div", { class: "ask-run", "aria-hidden": "true" }, h("span", { class: "ask-ball" }));
+    const run = $("ask-run-tpl").content.firstElementChild.cloneNode(true);
     const waiting = h("div", { class: "card ask-a" }, [run, steps]);
     const turn = h("li", {}, [h("p", { class: "ask-q" }, question), waiting]);
     log.appendChild(turn);
