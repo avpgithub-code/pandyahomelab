@@ -609,7 +609,16 @@ topic = "teams"
 format = "ODI"
 gender = "male"
 difficulty = "medium"
+note = "The question asks for the record, so the answer states all of it (PHL-67)."
 ask = "India vs Australia in men's ODIs since 2015"
+[[case.expect.facts]]
+label = "played"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI' AND start_date >= '2015-01-01'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)"""
+tool = { name = "team_record", args = { team = "india-men", view = "head_to_head", scope = "ODI", opponent = "australia-men", date_from = "2015-01-01" }, get = "head_to_head.0.matches" }
 [[case.expect.facts]]
 label = "won"
 kind = "number"
@@ -628,3 +637,12 @@ AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND tea
 AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
 AND result = 'win' AND winner_key <> (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international')"""
 tool = { name = "team_record", args = { team = "india-men", view = "head_to_head", scope = "ODI", opponent = "australia-men", date_from = "2015-01-01" }, get = "head_to_head.0.lost" }
+[[case.expect.facts]]
+label = "no result"
+kind = "number"
+sql = """
+SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND format_key = 'ODI' AND start_date >= '2015-01-01'
+AND (SELECT team_key FROM teams WHERE name = 'India' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND (SELECT team_key FROM teams WHERE name = 'Australia' AND gender = 'male' AND team_type = 'international') IN (team1_key, team2_key)
+AND result = 'no_result'"""
+tool = { name = "team_record", args = { team = "india-men", view = "head_to_head", scope = "ODI", opponent = "australia-men", date_from = "2015-01-01" }, get = "head_to_head.0.no_result" }
