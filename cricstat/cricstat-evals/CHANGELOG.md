@@ -1,6 +1,7 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- Two questions: a head-to-head record since 2015 (PHL-67) and the most runs in chases (PHL-68).
 - Five questions on innings details (chasing, results, top-order wickets, openers), most in visitors' own words; none may carry the Laws link or say the data lacks what it holds (PHL-61). The set is now six larger than the one behind RESULTS.md.
 - One question to decline, on the oldest player still playing, in a visitor's own words (PHL-61).
 - A surname question now passes when the reply names another player it could have meant, in any wording, instead of

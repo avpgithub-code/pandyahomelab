@@ -97,6 +97,17 @@ def test_nobody_qualifies(api):
     assert r.status == "not_found" and r.data["qualification"]["min_innings"] == 999
 
 
+def test_leaderboard_in_chases(api, client):
+    d = ok(api, "leaderboard", kind="batting", metric="runs", scope="ODI", innings="chase").data
+    raw = client.get("/v1/leaderboards/batting?scope=ODI&innings=chase").json()["data"]
+    assert d["innings"] == "chase"
+    assert [(p["player_id"], p["runs"]) for p in d["players"]] == [
+        (r["player_id"], r["runs"]) for r in raw]
+    top = d["players"][0]                             # agrees with the one-player tool
+    one = ok(api, "innings_split", player_id=top["player_id"], scope="ODI", innings="chase").data
+    assert one["batting"]["runs"] == top["runs"]
+
+
 # ── team_record ──
 def test_team_record(api):
     rows = ok(api, "team_record", team="india-men").data["record"]
@@ -105,6 +116,16 @@ def test_team_record(api):
               opponent="australia-men").data["head_to_head"]
     assert [(r["opponent"], r["matches"], r["won"], r["no_result"]) for r in rows] == [
         ("Australia", 3, 1, 1)]
+
+
+def test_head_to_head_over_a_period(api):
+    args = dict(team="india-men", view="head_to_head", scope="ODI", opponent="australia-men")
+    every = ok(api, "team_record", **args).data["head_to_head"][0]
+    last = every["last_played"]
+    d = ok(api, "team_record", date_from=last, **args).data
+    assert d["date_from"] == last and d["head_to_head"][0]["last_played"] == last
+    assert d["head_to_head"][0]["matches"] < every["matches"]
+    assert TOOLS.call(api, "team_record", dict(args, date_from="2099-01-01")).status == "not_found"
 
 
 def test_results_lead_to_a_match(api):
@@ -162,8 +183,6 @@ def test_match_summary(capi):
     ("team_record", {"team": "narnia-men"}, "not_found", "narnia-men"),
     ("team_record", {"team": "india-men", "opponent": "australia-men"}, "unsupported",
      "head_to_head"),
-    ("team_record", {"team": "india-men", "view": "head_to_head", "date_from": "2020"},
-     "unsupported", "all dates"),
     ("team_record", {"team": "india-men", "date_from": "2020"}, "unsupported", "scope"),
     ("team_record", {"team": "india-men", "limit": 3}, "unsupported", "results"),
     ("match_summary", {"match_id": "999"}, "not_found", "999"),

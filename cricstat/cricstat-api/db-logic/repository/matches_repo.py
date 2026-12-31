@@ -2,7 +2,7 @@
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
 from db_logic.repository.db import ServingDB
-from db_logic.repository.players_repo import _dates
+from db_logic.repository.players_repo import _dates, innings_clause
 
 
 def _match_filter(db: ServingDB, scope: Optional[str], gender: Optional[str],
@@ -148,7 +148,8 @@ _TIES = {"batting": "runs DESC, innings ASC", "bowling": "wickets DESC, runs_con
 
 def leaders(db: ServingDB, kind: str, metric: str, scope: Optional[str], gender: Optional[str],
             date_from: Optional[str], date_to: Optional[str], phase: Optional[str],
-            minimums: Dict[str, int], floor: int, sort: str, limit: int) -> List[dict]:
+            minimums: Dict[str, int], floor: int, sort: str, limit: int,
+            innings_of: Optional[str] = None) -> List[dict]:
     """Players ranked by one metric. `minimums` maps a total (innings, balls_faced, legal_balls,
     wickets) to the least a player needs. Without any, a ratio gets `floor`, or a fifth of the
     busiest player's total where that is lower (one season, one phase), so short windows still
@@ -175,7 +176,7 @@ def leaders(db: ServingDB, kind: str, metric: str, scope: Optional[str], gender:
         "WITH g AS (SELECT a.player_key, COUNT(*) AS innings,"
         "  COUNT(DISTINCT a.match_key) AS matches, " + totals + " FROM " + table +
         "  WHERE a.match_key IN (SELECT m.match_key FROM matches m WHERE m.has_deliveries = 1"
-        + where + ") AND " + only + " GROUP BY a.player_key),"
+        + where + ") AND " + only + innings_clause(innings_of) + " GROUP BY a.player_key),"
         " r AS (SELECT g.*, " + board.value + " AS value, " + least_sql + " AS floor FROM g),"
         " top AS (SELECT * FROM r WHERE " + " AND ".join(keep) + " ORDER BY " + order +
         "  LIMIT ?)"

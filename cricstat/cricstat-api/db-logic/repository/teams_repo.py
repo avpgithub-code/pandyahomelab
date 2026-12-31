@@ -61,22 +61,25 @@ def results(db: ServingDB, team_key: int, scope: Optional[str], date_from: Optio
 
 
 def head_to_head(db: ServingDB, team_key: int, scope: Optional[str],
-                 opponent_key: Optional[int]) -> List[dict]:
+                 opponent_key: Optional[int], date_from: Optional[str] = None,
+                 date_to: Optional[str] = None) -> List[dict]:
     where, args = db.scopes().clause(scope, "r") if scope else ("1", [])
     opp = " AND r.opponent_key = ?" if opponent_key else ""
     oargs = [opponent_key] if opponent_key else []
+    dates, dargs = _dates("r.start_date", date_from, date_to)
+    last, _ = _dates("r2.start_date", date_from, date_to)          # last result inside the period
     return db.all(
         "SELECT o.name AS opponent, o.gender, o.team_type, r.opponent_key, r.format_key,"
         " COUNT(*) AS matches, SUM(r.outcome = 'won') AS won, SUM(r.outcome = 'lost') AS lost,"
         " SUM(r.outcome = 'tied') AS tied, SUM(r.outcome = 'drawn') AS drawn,"
         " SUM(r.outcome = 'no_result') AS no_result, MAX(r.start_date) AS last_played,"
         " (SELECT r2.outcome FROM team_results r2 WHERE r2.team_key = r.team_key"
-        "  AND r2.opponent_key = r.opponent_key AND r2.format_key = r.format_key"
+        "  AND r2.opponent_key = r.opponent_key AND r2.format_key = r.format_key" + last +
         "  ORDER BY r2.start_date DESC LIMIT 1) AS last_outcome"
         " FROM team_results r JOIN teams o ON o.team_key = r.opponent_key"
-        " WHERE r.team_key = ? AND %s%s"
-        " GROUP BY r.opponent_key, r.format_key ORDER BY matches DESC" % (where, opp),
-        [team_key] + args + oargs)
+        " WHERE r.team_key = ? AND %s%s%s"
+        " GROUP BY r.opponent_key, r.format_key ORDER BY matches DESC" % (where, opp, dates),
+        dargs + [team_key] + args + oargs + dargs)
 
 
 def home_away(db: ServingDB, team_key: int, scope: Optional[str]) -> List[dict]:

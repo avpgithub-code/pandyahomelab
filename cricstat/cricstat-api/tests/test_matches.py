@@ -156,3 +156,14 @@ def test_minimums(client):
 def test_leaderboard_refusals(client, query, status, says):
     r = client.get("/v1/leaderboards/" + query)
     assert r.status_code == status and says in r.json()["detail"]
+
+
+def test_leaderboard_by_innings(client):
+    """First innings and chases share out an ODI batter's runs, leaving none over."""
+    def runs(extra):
+        url = "/v1/leaderboards/batting?scope=ODI&gender=male&limit=100" + extra
+        return {r["player_id"]: r["runs"] for r in data(client, url)["data"]}
+    every, first, chase = runs(""), runs("&innings=first"), runs("&innings=chase")
+    assert first and chase
+    assert every == {p: first.get(p, 0) + chase.get(p, 0) for p in every}
+    assert client.get("/v1/leaderboards/batting?innings=second").status_code == 400

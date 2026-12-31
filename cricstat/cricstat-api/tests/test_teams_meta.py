@@ -129,3 +129,13 @@ def test_head_is_answered_like_get_without_a_body(client):
         get, head = client.get(path), client.head(path)
         assert head.status_code == get.status_code == 200, path
         assert head.content == b"" and head.headers.get("etag") == get.headers.get("etag")
+
+
+def test_head_to_head_between_dates(client):
+    url = "/v1/teams/india-men/head-to-head?scope=ODI&opponent=australia-men"
+    every = data(client, url)[0]
+    last = every["last_played"]
+    one = data(client, url + "&from=" + last)[0]
+    assert one["last_played"] == last and one["matches"] < every["matches"]
+    assert data(client, url + "&from=2099-01-01") == []
+    assert client.get(url + "&from=yesterday").status_code == 400

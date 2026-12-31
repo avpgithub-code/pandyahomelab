@@ -733,3 +733,32 @@ JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
 WHERE (i.format_key IN ('TEST', 'ODI', 'T20I') OR i.competition_key IN (SELECT competition_key FROM competitions WHERE is_featured = 1)) AND i.is_super_over = 0
 GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
 tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ALL", limit = 1 }, get = "players.0.wickets" }
+
+
+# PHL-68: a ranking over run chases only.
+
+[[case]]
+id = "odi-most-runs-in-chases"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who has scored the most runs in run chases in men's ODIs, and how many?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN players p USING (player_key) LEFT JOIN player_bio b USING (player_key)
+JOIN matches m USING (match_key)
+WHERE i.format_key = 'ODI' AND m.gender = 'male' AND i.is_super_over = 0 AND i.innings_no = 2
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "ODI", gender = "male", innings = "chase", limit = 1 }, get = "players.0.name" }
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(i.runs) FROM batting_innings i JOIN matches m USING (match_key)
+WHERE i.format_key = 'ODI' AND m.gender = 'male' AND i.is_super_over = 0 AND i.innings_no = 2
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "ODI", gender = "male", innings = "chase", limit = 1 }, get = "players.0.runs" }
