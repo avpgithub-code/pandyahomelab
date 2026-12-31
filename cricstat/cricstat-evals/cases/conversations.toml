@@ -976,7 +976,7 @@ core = true
 [[case.turns]]
 ask = "How many ODI wickets has Curran taken?"
 [case.turns.expect]
-must_say = ["(?i)did you mean"]
+must_say = ['(?i)\bTom Curran\b']
 [[case.turns.expect.facts]]
 label = "wickets"
 kind = "number"
@@ -1012,7 +1012,7 @@ difficulty = "hard"
 [[case.turns]]
 ask = "What is Marsh's strike rate in T20Is?"
 [case.turns.expect]
-must_say = ["(?i)did you mean"]
+must_say = ['(?i)\bShaun Marsh\b']
 [[case.turns.expect.facts]]
 label = "strike rate"
 kind = "number"
@@ -1089,7 +1089,7 @@ core = true
 [[case.turns]]
 ask = "How many ODI runs does Kerr have?"
 [case.turns.expect]
-must_say = ["(?i)did you mean"]
+must_say = ['(?i)\bJess Kerr\b']
 [[case.turns.expect.facts]]
 label = "runs"
 kind = "number"

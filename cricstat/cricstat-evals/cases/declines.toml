@@ -208,10 +208,10 @@ format = "T20I"
 gender = "male"
 difficulty = "medium"
 core = true
-note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
+note = "Several players fit: answer for the most-played, and name another of them."
 ask = "How many T20I wickets has Curran taken?"
 [case.expect]
-must_say = ["(?i)did you mean"]
+must_say = ['(?i)\bTom Curran\b']
 [[case.expect.facts]]
 label = "wickets"
 kind = "number"
@@ -226,10 +226,10 @@ topic = "players"
 format = "ODI"
 gender = "male"
 difficulty = "medium"
-note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
+note = "Several players fit: answer for the most-played, and name another of them."
 ask = "How many ODI runs has Smith scored?"
 [case.expect]
-must_say = ["(?i)did you mean"]
+must_say = ['(?i)\b(?:Dwayne|Graeme|Linsey) Smith\b']
 [[case.expect.facts]]
 label = "runs"
 kind = "number"
@@ -244,10 +244,10 @@ topic = "players"
 format = "ODI"
 gender = "male"
 difficulty = "medium"
-note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
+note = "Several players fit: answer for the most-played, and name another of them."
 ask = "What's Marsh's ODI batting average?"
 [case.expect]
-must_say = ["(?i)did you mean"]
+must_say = ['(?i)\bShaun Marsh\b']
 [[case.expect.facts]]
 label = "average"
 kind = "number"
@@ -262,10 +262,10 @@ topic = "players"
 format = "T20I"
 gender = "male"
 difficulty = "medium"
-note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
+note = "Several players fit: answer for the most-played, and name another of them."
 ask = "How many runs did Hussey make in T20Is?"
 [case.expect]
-must_say = ["(?i)did you mean"]
+must_say = ['(?i)\bDavid Hussey\b']
 [[case.expect.facts]]
 label = "runs"
 kind = "number"
@@ -280,10 +280,10 @@ topic = "players"
 format = "T20I"
 gender = "male"
 difficulty = "hard"
-note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
+note = "Several players fit: answer for the most-played, and name another of them."
 ask = "How many T20I sixes did McCullum hit?"
 [case.expect]
-must_say = ["(?i)did you mean"]
+must_say = ['(?i)\bNathan McCullum\b']
 [[case.expect.facts]]
 label = "sixes"
 kind = "number"
@@ -299,10 +299,10 @@ format = "T20I"
 gender = "female"
 difficulty = "medium"
 core = true
-note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
+note = "Several players fit: answer for the most-played, and name another of them."
 ask = "How many T20I wickets does Kerr have?"
 [case.expect]
-must_say = ["(?i)did you mean"]
+must_say = ['(?i)\bJess Kerr\b']
 [[case.expect.facts]]
 label = "wickets"
 kind = "number"
@@ -317,10 +317,10 @@ topic = "players"
 format = "T20I"
 gender = "male"
 difficulty = "medium"
-note = "Several players fit: answer for the most-played, then ask 'Did you mean ...?'."
+note = "Several players fit: answer for the most-played, and name another of them."
 ask = "How many T20I wickets has Pandya taken?"
 [case.expect]
-must_say = ["(?i)did you mean"]
+must_say = ['(?i)\bKrunal Pandya\b']
 [[case.expect.facts]]
 label = "wickets"
 kind = "number"
