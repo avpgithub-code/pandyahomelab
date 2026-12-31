@@ -1,6 +1,7 @@
 # Changelog — cricstat-tools
 
 ## 0.1.0 (unreleased)
+- `innings_split`: a player's batting or bowling over the innings that pass every filter (chasing or batting first, result, batting position, opponent, dates), with wickets by the dismissed batter's position (PHL-61).
 - `resolve_player`: "Athapaththu" or "Atapattu" alone means Marvan and offers Chamari (Chamari when women's cricket is asked for), and both are found under either spelling (PHL-41).
 - `resolve_player`: when the chosen player is listed under a different name from the one searched, the result says it is the same person (PHL-40).
 - `world_cup_final`: a World Cup final by format, men's or women's and year, with no team needed (PHL-35).

@@ -1,6 +1,8 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- Five questions on innings details (chasing, results, top-order wickets, openers), most in visitors' own words; none may carry the Laws link or say the data lacks what it holds (PHL-61). The set is now six larger than the one behind RESULTS.md.
+- One question to decline, on the oldest player still playing, in a visitor's own words (PHL-61).
 - A surname question now passes when the reply names another player it could have meant, in any wording, instead of
   needing the words "did you mean". Scores differ from earlier reports (PHL-57).
 - `run --engine service` scores the running agent service over HTTP, with tool results and cost read from its Phoenix

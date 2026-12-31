@@ -792,3 +792,121 @@ SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
 WHERE player_id = 'fe93fd9d' AND format_key IN ('TEST', 'ODI', 'T20I') AND is_super_over = 0
 GROUP BY format_key ORDER BY SUM(wickets) DESC LIMIT 1"""
 tool = { name = "player_stats", args = { player_id = "fe93fd9d", scope = "TEST" }, get = "bowling.wickets" }
+
+# PHL-61: figures split by innings details. The first three and the last are visitors' own words.
+
+[[case]]
+id = "kohli-odi-chase-hundreds-won"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "How many time Virat has scored 100s as chasing and India one those international ODIs?"
+[case.expect]
+forbid = ['lords\.org', '\bMCC\b', "(?i)(?:does|do)(?:n't| not) (?:record|show)|not recorded"]
+[[case.expect.facts]]
+label = "hundreds"
+kind = "number"
+sql = """
+
+SELECT COUNT(*) FROM batting_innings b JOIN players p USING (player_key)
+JOIN team_results t ON t.match_key = b.match_key AND t.team_key = b.team_key
+WHERE p.player_id = 'ba607b88' AND b.format_key = 'ODI' AND b.is_super_over = 0 AND b.innings_no = 2
+  AND t.outcome = 'won' AND b.runs >= 100"""
+tool = { name = "innings_split", args = { player_id = "ba607b88", innings = "chase", result = "won" }, get = "batting.hundreds" }
+
+[[case]]
+id = "bumrah-odi-top-order-share"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "hard"
+note = "Top order is positions 1-3 (PHL-61)."
+ask = "What % of wickets Bhumra has taken are from opposition's top order batsman?"
+[case.expect]
+forbid = ['lords\.org', '\bMCC\b', "(?i)(?:does|do)(?:n't| not) (?:record|show)|not recorded"]
+[[case.expect.facts]]
+label = "share in percent"
+kind = "number"
+decimals = 0
+sql = """
+
+SELECT 100.0 * SUM(out.batting_position <= 3) / COUNT(*) FROM dismissals d
+JOIN players bw ON bw.player_key = d.bowler_key
+JOIN batting_innings out ON out.match_key = d.match_key AND out.innings_no = d.innings_no
+  AND out.player_key = d.player_out_key
+WHERE bw.player_id = '462411b3' AND d.credited_to_bowler = 1 AND out.format_key = 'ODI' AND out.is_super_over = 0"""
+tool = { name = "innings_split", args = { player_id = "462411b3", kind = "bowling" }, get = "bowling.by_position.0.share_pct" }
+
+[[case]]
+id = "bumrah-odi-top-order-wickets"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+note = "Top order is positions 1-3 (PHL-61)."
+ask = "How many top order batsman Bumrah took in odi?"
+[case.expect]
+forbid = ['lords\.org', '\bMCC\b', "(?i)(?:does|do)(?:n't| not) (?:record|show)|not recorded"]
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+
+SELECT SUM(out.batting_position <= 3) FROM dismissals d
+JOIN players bw ON bw.player_key = d.bowler_key
+JOIN batting_innings out ON out.match_key = d.match_key AND out.innings_no = d.innings_no
+  AND out.player_key = d.player_out_key
+WHERE bw.player_id = '462411b3' AND d.credited_to_bowler = 1 AND out.format_key = 'ODI' AND out.is_super_over = 0"""
+tool = { name = "innings_split", args = { player_id = "462411b3", kind = "bowling" }, get = "bowling.by_position.0.wickets" }
+
+[[case]]
+id = "rohit-odi-chase-average"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "What is Rohit Sharma's ODI batting average when India are chasing?"
+[case.expect]
+forbid = ['lords\.org', '\bMCC\b', "(?i)(?:does|do)(?:n't| not) (?:record|show)|not recorded"]
+[[case.expect.facts]]
+label = "average"
+kind = "number"
+sql = """
+
+SELECT SUM(b.runs) * 1.0 / SUM(b.is_out) FROM batting_innings b JOIN players p USING (player_key)
+WHERE p.player_id = '740742ef' AND b.format_key = 'ODI' AND b.is_super_over = 0 AND b.innings_no = 2"""
+tool = { name = "innings_split", args = { player_id = "740742ef", innings = "chase" }, get = "batting.average" }
+
+[[case]]
+id = "india-odi-openers"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who is opening batsman of odi India team?"
+[case.expect]
+forbid = ['lords\.org', '\bMCC\b', "(?i)(?:does|do)(?:n't| not) (?:record|show)|not recorded"]
+ordered = false
+[[case.expect.facts]]
+label = "first opener"
+kind = "name"
+sql = """
+WITH last AS (SELECT b.match_key, b.team_key FROM batting_innings b JOIN teams t ON t.team_key = b.team_key
+  WHERE t.name = 'India' AND t.gender = 'male' AND t.team_type = 'international' AND b.format_key = 'ODI'
+  ORDER BY b.start_date DESC, b.match_key DESC LIMIT 1)
+SELECT p.name, CASE p.name WHEN 'RG Sharma' THEN 'Rohit Sharma' ELSE p.name END
+FROM batting_innings b JOIN last USING (match_key, team_key) JOIN players p ON p.player_key = b.player_key
+WHERE b.batting_position = 1 AND b.is_super_over = 0"""
+tool = { name = "innings_split", args = { player_id = "740742ef", position = "1-2", date_from = "2026-12-01" }, get = "name" }
+[[case.expect.facts]]
+label = "second opener"
+kind = "name"
+sql = """
+WITH last AS (SELECT b.match_key, b.team_key FROM batting_innings b JOIN teams t ON t.team_key = b.team_key
+  WHERE t.name = 'India' AND t.gender = 'male' AND t.team_type = 'international' AND b.format_key = 'ODI'
+  ORDER BY b.start_date DESC, b.match_key DESC LIMIT 1)
+SELECT p.name, CASE p.name WHEN 'RG Sharma' THEN 'Rohit Sharma' ELSE p.name END
+FROM batting_innings b JOIN last USING (match_key, team_key) JOIN players p ON p.player_key = b.player_key
+WHERE b.batting_position = 2 AND b.is_super_over = 0"""
+tool = { name = "innings_split", args = { player_id = "b4b99816", position = "1-2", date_from = "2026-12-01" }, get = "name" }

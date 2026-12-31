@@ -211,3 +211,10 @@ def test_a_follow_up_that_looks_the_player_up_again_is_labeled():
     assert memory.shown(memory.this_turn(about, [stats(scope="T20I")])) == "Virat Kohli · T20I"
     india = [step("fixtures", {"team": "india-men"})]
     assert memory.shown(memory.this_turn(about, india)) == "India (men)"
+
+
+def test_an_innings_split_names_the_player_and_format(tmp_path):
+    """PHL-61: it asks by id, as player_stats does."""
+    said = memory.this_turn({}, [KOHLI, step("innings_split", {"player_id": "ba607b88"},
+                                             {"name": "V Kohli"})])
+    assert [p["id"] for p in said["players"]] == ["ba607b88"] and said["formats"] == ["ODI"]

@@ -1,4 +1,5 @@
 """Players: profile, career, years, phases, splits, innings (F5 §3 "Players")."""
+import re
 from typing import Dict, List, Optional, Tuple
 
 from application_logic.services import metrics
@@ -12,6 +13,11 @@ ROLE_RULE = ("Derived from the ALL scope (or the most-played one): wicketkeeper 
              " ≥ 1 per 20 matches; all-rounder when bowling in ≥ half the matches and averaging"
              " ≥ 20 with the bat; bowler when bowling in ≥ half the matches; otherwise batter.")
 SPLITS = ("opponent", "venue", "season")
+KINDS = ("batting", "bowling")
+INNINGS = ("first", "chase")
+RESULTS = ("won", "lost", "tied", "drawn", "no_result")
+POSITION_GROUPS = ((1, 3), (4, 7), (8, 11))     # 1-3 is what "top order" means here
+_POSITIONS = re.compile(r"^(\d{1,2})(?:-(\d{1,2}))?$")
 PHOTO_PATH = "/cricket/photos/"      # served by Nginx from data/photos (read-only)
 
 
@@ -198,6 +204,70 @@ def splits(db: ServingDB, player_id: str, scope: str, by: str) -> Tuple[dict, di
         out[kind] = sorted(shaped, key=lambda r: (-(r[key] or 0), str(r["label"])))
     return {"by": by, "scope": scope, **out}, _defs("average", "strike_rate", "bowling_average",
                                                      "economy")
+
+
+def _positions(value: str) -> Tuple[int, int]:
+    """'1' or '1-3' -> (1, 3)."""
+    m = _POSITIONS.match(value)
+    if m:
+        low, high = int(m.group(1)), int(m.group(2) or m.group(1))
+        if 1 <= low <= high <= 12:               # 12: a concussion or impact substitute
+            return low, high
+    raise BadFilter("position is a number or a range such as 1-2, between 1 and 12")
+
+
+def innings_split(db: ServingDB, player_id: str, scope: str, kind: str, innings_of: Optional[str],
+                  result: Optional[str], position: Optional[str], opponent: Optional[str],
+                  date_from: Optional[str], date_to: Optional[str]) -> Tuple[dict, dict]:
+    p = _player(db, player_id)
+    scopes = db.scopes()
+    scope = scopes.check(scope)
+    for name, value, allowed in (("kind", kind, KINDS), ("innings", innings_of, INNINGS),
+                                 ("result", result, RESULTS)):
+        if value and value not in allowed:
+            raise BadFilter("%s must be one of %s" % (name, ", ".join(allowed)))
+    if position and kind != "batting":
+        raise Incompatible("position is the player's own batting position, so it needs"
+                           " kind=batting; bowling already gives wickets by position")
+    if innings_of == "first" and scope not in ("ALL", "LEAGUES") \
+            and scopes.family(scope) == "multi_day":
+        raise Incompatible("innings=first is for limited overs; in Tests only innings=chase"
+                           " (the fourth innings) is supported")
+    positions = _positions(position) if position else None
+    team = team_slugs(db).get(opponent) if opponent else None
+    if opponent and team is None:
+        raise NotFound("no team %r" % opponent)
+    opponent_key = team["team_key"] if team else None
+    d_from, d_to = dates(date_from, date_to)
+    totals, by_position = players_repo.innings_split(
+        db, p["player_key"], scope, kind, innings_of, result, positions, opponent_key, d_from,
+        d_to)
+    totals = {k: v or 0 for k, v in totals.items()}          # no innings: zeros, not nulls
+    data = {"player": _ref(p), "scope": scope, "kind": kind}
+    if kind == "batting":
+        outs = totals.pop("outs")
+        data["batting"] = dict(
+            totals, not_outs=totals["innings"] - outs,
+            high_score=totals["high_score"] if totals["innings"] else None,
+            average=metrics.batting_average(totals["runs"], outs),
+            strike_rate=metrics.strike_rate(totals["runs"], totals["balls_faced"]))
+        defs = _defs("average", "strike_rate")
+    else:
+        count = {r["position"]: r["wickets"] for r in by_position}
+        credited = sum(count.values())
+        groups = []
+        for low, high in POSITION_GROUPS:
+            high_seen = max([high] + [n for n in count if n > high]) if high == 11 else high
+            n = sum(count.get(i, 0) for i in range(low, high_seen + 1))
+            groups.append({"positions": "%d-%d" % (low, high), "wickets": n,
+                           "share_pct": n * 100.0 / credited if credited else None})
+        data["bowling"] = dict(
+            totals,
+            average=metrics.bowling_average(totals["runs_conceded"], totals["wickets"]),
+            economy=metrics.economy(totals["runs_conceded"], totals["legal_balls"]),
+            by_position=groups)
+        defs = _defs("bowling_average", "economy")
+    return data, defs
 
 
 def innings(db: ServingDB, player_id: str, scope: str, date_from: Optional[str],

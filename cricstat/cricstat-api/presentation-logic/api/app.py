@@ -205,6 +205,17 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
         return envelope(request, *players_service.splits(db, player_id, scope, by),
                         extra_filters={"scope": scope, "by": by})
 
+    @app.get("/v1/players/{player_id}/innings-split")
+    def innings_split(request: Request, player_id: str, kind: str = "batting",
+                      scope: str = "ALL", innings: Optional[str] = None,
+                      result: Optional[str] = None, position: Optional[str] = None,
+                      opponent: Optional[str] = None,
+                      date_from: Optional[str] = Query(None, alias="from"),
+                      date_to: Optional[str] = Query(None, alias="to")):
+        data, defs = players_service.innings_split(
+            db, player_id, scope, kind, innings, result, position, opponent, date_from, date_to)
+        return envelope(request, data, defs, extra_filters={"scope": scope, "kind": kind})
+
     @app.get("/v1/players/{player_id}/innings")
     def player_innings(request: Request, player_id: str, scope: str = "ALL",
                        date_from: Optional[str] = Query(None, alias="from"),

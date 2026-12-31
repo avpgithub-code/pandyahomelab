@@ -1,6 +1,13 @@
 # Changelog: cricstat-agent
 
 ## [Unreleased]
+### Changed
+- Questions about chasing, results, batting positions and top-order wickets are answered with the new
+  `innings_split` lookup. The MCC Laws link is for rules questions only, and a reply never says the match records
+  lack the batting order or who was out (PHL-61).
+- A question about ages is declined as something the agent can't look up yet, without saying the site has no
+  birth dates (PHL-61).
+
 ### Fixed
 - A reply that states a match's win chances from the fixtures is now marked as an estimate, so the Ask page shows
   its note. A reply that gives only dates or venues is not (PHL-60).

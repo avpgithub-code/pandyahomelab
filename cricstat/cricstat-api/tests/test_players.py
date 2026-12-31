@@ -105,3 +105,62 @@ def test_search(client):
     assert teams[0]["slug"] in ("india-men", "india-women")
     comps = data(client, "/v1/search?q=premier&type=competition")["competitions"]
     assert comps[0]["competition_slug"] == "ipl"
+
+
+# ── innings-split (PHL-61) ──
+def _split(client, query):
+    return data(client, "/v1/players/%s/innings-split?%s" % (KOHLI, query))
+
+
+def _rows(client, scope="ODI"):
+    """The same player's innings one by one, to add up by hand."""
+    return data(client, "/v1/players/%s/innings?scope=%s" % (KOHLI, scope))
+
+
+def test_innings_split_adds_up_to_the_innings(client):
+    rows = _rows(client)
+    bats = [dict(b, winner=r["winner"], team=r["team"]) for r in rows for b in r["batting"]]
+    d = _split(client, "scope=ODI")["batting"]
+    assert d["innings"] == len(bats) and d["runs"] == sum(b["runs"] for b in bats)
+    chase = _split(client, "scope=ODI&innings=chase")["batting"]
+    first = _split(client, "scope=ODI&innings=first")["batting"]
+    assert chase["runs"] == sum(b["runs"] for b in bats if b["innings_no"] == 2)
+    assert first["runs"] + chase["runs"] == d["runs"]
+    won = _split(client, "scope=ODI&result=won")["batting"]
+    assert won["innings"] == len([b for b in bats if b["winner"] == "India"])
+
+
+def test_innings_split_filters_combine(client):
+    all_ = _split(client, "scope=ODI")["batting"]
+    none = _split(client, "scope=ODI&position=9-11")["batting"]
+    assert none["innings"] == 0 and none["runs"] == 0 and none["high_score"] is None
+    assert _split(client, "scope=ODI&position=1-2&opponent=australia-men")["batting"] == all_
+    y = _split(client, "scope=ODI&from=2024&to=2024")["batting"]
+    assert y["innings"] < all_["innings"]
+
+
+def test_innings_split_test_chase_is_the_fourth_innings(client):
+    bats = [b for r in _rows(client, "TEST") for b in r["batting"]]
+    d = _split(client, "scope=TEST&innings=chase")["batting"]
+    assert d["runs"] == sum(b["runs"] for b in bats if b["innings_no"] == 4)
+    assert d["innings"] == len([b for b in bats if b["innings_no"] == 4])
+
+
+def test_innings_split_wickets_by_position(client):
+    bowlers = [r["player_id"] for r in data(
+        client, "/v1/leaderboards/bowling?scope=ODI&gender=male&metric=wickets&limit=3")]
+    for who in bowlers:
+        d = data(client, "/v1/players/%s/innings-split?kind=bowling&scope=ODI" % who)["bowling"]
+        assert d["wickets"] > 0
+        assert [g["positions"] for g in d["by_position"]] == ["1-3", "4-7", "8-11"]
+        assert sum(g["wickets"] for g in d["by_position"]) == d["wickets"]
+        assert sum(g["share_pct"] for g in d["by_position"]) == pytest.approx(100)
+
+
+@pytest.mark.parametrize("query", [
+    "kind=fielding", "innings=second", "result=win", "position=0", "position=3-1",
+    "position=top", "kind=bowling&position=1-3", "scope=TEST&innings=first",
+    "opponent=nowhere-men", "venue=x"])
+def test_innings_split_refuses_what_it_cannot_do(client, query):
+    r = client.get("/v1/players/%s/innings-split?%s" % (KOHLI, query))
+    assert r.status_code in (400, 404, 422), r.text

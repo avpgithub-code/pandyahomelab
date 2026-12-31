@@ -17,7 +17,8 @@ EARLIER = ("Earlier in this conversation, for context. The replies were given to
            "the visitor asks. Look up whatever the new question needs. A new message that is only "
            "a name asks the last question again, about that player or team: answer it, and don't "
            "ask what they want to know.")
-SCOPED = ("player_stats", "leaderboard", "team_record")
+PLAYER_TOOLS = ("player_stats", "innings_split")    # a player's figures, asked for by id
+SCOPED = ("player_stats", "innings_split", "leaderboard", "team_record")
 TEAM_TOOLS = ("team_record", "forecast", "team_rating", "fixtures")
 PREDICTOR = ("forecast", "predictor_info")    # a reply from these is labelled an estimate
 PERCENT = re.compile(r"\d\s*(?:%|per ?cent\b)")
@@ -82,7 +83,7 @@ def _named(before: dict, steps: list[dict]) -> dict:
     earlier = before.get("players", [])
     # Every player a tool named, the other choices too: "And Tom?" is often one of them.
     for name, _, reply in calls:
-        if name != "player_stats":
+        if name not in PLAYER_TOOLS:
             names.update(_players_in(reply.get("data")))
     looked_up, found, used, teams, formats, sides = [], [], [], [], [], []
     for name, args, reply in calls:
@@ -98,7 +99,7 @@ def _named(before: dict, steps: list[dict]) -> dict:
         if name == "resolve_team" and "team" in got:
             teams_known[got["team"]["slug"]] = got["team"]["name"]
             found.append(got["team"]["slug"])
-        if name == "player_stats":
+        if name in PLAYER_TOOLS:
             used.append(args.get("player_id"))
             if got.get("name"):                      # the short form, such as TK Curran
                 names.setdefault(args.get("player_id"), got["name"])

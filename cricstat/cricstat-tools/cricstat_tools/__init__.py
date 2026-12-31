@@ -6,6 +6,7 @@ from cricstat_tools.registry import Registry, Tool
 from cricstat_tools.resolvers import RESOLVE_PLAYER, RESOLVE_TEAM
 from cricstat_tools.result import ToolResult
 from cricstat_tools.stats import (
+                                  INNINGS_SPLIT,
                                   LEADERBOARD,
                                   MATCH_SUMMARY,
                                   PLAYER_STATS,
@@ -14,7 +15,7 @@ from cricstat_tools.stats import (
 )
 
 TOOLS = Registry([RESOLVE_PLAYER, RESOLVE_TEAM, FORECAST_TOOL, TEAM_RATING, PREDICTOR_INFO,
-                  FIXTURES, PLAYER_STATS, LEADERBOARD, TEAM_RECORD, MATCH_SUMMARY,
+                  FIXTURES, PLAYER_STATS, INNINGS_SPLIT, LEADERBOARD, TEAM_RECORD, MATCH_SUMMARY,
                   WORLD_CUP_FINAL])
 
 __all__ = ["TOOLS", "ApiClient", "Registry", "Tool", "ToolResult"]

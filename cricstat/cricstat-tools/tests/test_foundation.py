@@ -69,6 +69,7 @@ def test_schemas():
     schemas = {s["name"]: s for s in TOOLS.schemas()}
     assert set(schemas) == {"resolve_player", "resolve_team", "forecast", "team_rating",
                             "predictor_info", "fixtures", "player_stats", "leaderboard",
+                            "innings_split",
                             "team_record", "match_summary", "world_cup_final"}
     for s in schemas.values():
         assert s["description"] and s["input_schema"]["additionalProperties"] is False
