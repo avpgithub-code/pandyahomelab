@@ -21,7 +21,7 @@ else:
     WEB = os.path.join(CRICSTAT, "tools", "staging", "web")
     if not os.path.isdir(WEB):
         shutil.copytree(os.path.join(CRICSTAT, "web"), WEB)
-V = "128"
+V = "129"
 # P1.6 ships in two parts: False = the approved non-predictor pages only (nav "ODI WC 2027 soon", no predictor page,
 # no model numbers on the map, no predictor rows on the licences page). True at the full P1.6 deploy.
 PREDICTOR_LIVE = os.environ.get("CRICSTAT_PREDICTOR_LIVE", "1") == "1"   # live since the P1.6 launch; CRICSTAT_PREDICTOR_LIVE=0 builds the old partial set
@@ -533,7 +533,8 @@ ASK = '''<section class="section" aria-labelledby="ask-title"><div class="wrap a
     <noscript><p class="card">Ask the Analyst needs JavaScript.</p></noscript>
     <form id="ask-form" class="card ask-form">
       <label for="ask-q">Your question</label>
-      <textarea id="ask-q" rows="3" maxlength="500" required placeholder="Ask about players, teams, venues, formats or the World Cup forecast"></textarea>
+      <p class="ask-since" id="ask-since">Matches from <strong>December 2001</strong> onwards.</p>
+      <textarea id="ask-q" rows="3" maxlength="500" required aria-describedby="ask-since" placeholder="Ask about players, teams, venues, formats or the World Cup forecast"></textarea>
       <div class="ask-row">
         <span class="tiny muted"><span id="ask-count">0</span>/500 · <span id="ask-quota">Checking today's limit…</span></span>
         <span class="ask-buttons"><button type="button" class="btn" id="ask-new" hidden>New conversation</button>
@@ -554,6 +555,7 @@ ASK = '''<section class="section" aria-labelledby="ask-title"><div class="wrap a
     <div class="card small"><h2>About this agent</h2>
       <p class="dim">Model: Claude Haiku 5.5, by Anthropic.</p>
       <p class="dim">It answers from cricstat's data and declines other questions. <span id="ask-asof"></span></p>
+      <p class="dim">Matches start in December 2001, so careers that began earlier are only partly counted. Coverage is thinner before about 2005 for men and 2016 for women, and Afghanistan men's matches are not included.</p>
       <p class="dim">There are limits on how many questions can be asked each day.</p>
     </div>
   </aside>
