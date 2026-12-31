@@ -144,6 +144,50 @@ def player_stats(client: ApiClient, args: PlayerStatsArgs) -> ToolResult:
     return _warn_if_all(ToolResult(status="ok", data=data, meta=meta, truncated=short), args.scope)
 
 
+# ── innings_split ──
+TOP_ORDER_NOTE = "Top order means batting positions 1-3: say so in the answer."
+
+
+class InningsSplitArgs(Args):
+    player_id: Annotated[str, Field(pattern=r"^[0-9a-f]{8}$")] = Field(
+        description="From resolve_player, e.g. 'ba607b88'.")
+    kind: Literal["batting", "bowling"] = "batting"
+    scope: Scope = Field("ODI", description=SCOPE)
+    innings: Optional[Literal["first", "chase"]] = Field(
+        None, description="Which innings the player batted or bowled in. chase: a run chase (the "
+                          "second innings, or a Test's fourth). first: the first innings, limited "
+                          "overs only. For bowling, chase means bowling to the side chasing.")
+    result: Optional[Literal["won", "lost", "tied", "drawn", "no_result"]] = Field(
+        None, description="How the match ended for the player's team.")
+    position: Optional[Annotated[str, Field(pattern=r"^\d{1,2}(-\d{1,2})?$")]] = Field(
+        None, description="Batting only: the player's own batting position, such as '3', or a "
+                          "range such as '1-2' for opening.")
+    opponent: Optional[TeamSlug] = Field(None, description="Only against this team. " + TEAM)
+    date_from: Optional[Date] = Field(None, description=DATE)
+    date_to: Optional[Date] = Field(None, description=DATE)
+
+
+def innings_split(client: ApiClient, args: InningsSplitArgs) -> ToolResult:
+    filters = {k: v for k, v in (
+        ("innings", args.innings), ("result", args.result), ("position", args.position),
+        ("opponent", args.opponent), ("from", args.date_from), ("to", args.date_to)) if v}
+    d, meta = client.get("/v1/players/%s/innings-split" % args.player_id, kind=args.kind,
+                         scope=args.scope, **filters)
+    totals = d[args.kind]
+    data: Dict[str, Any] = {"player_id": args.player_id, "name": d["player"]["name"],
+                            "scope": args.scope, "filters": filters}
+    if not totals["innings"]:
+        return ToolResult(status="not_found", meta=meta, data=dict(
+            data, reason="The player has no %s innings that pass these filters." % args.kind))
+    data[args.kind] = tidy(totals)
+    if args.kind == "bowling":
+        data[args.kind]["by_position"] = [
+            dict(g, share_pct=cut(g["share_pct"])) for g in totals["by_position"]]
+        data["note"] = ("by_position is the dismissed batter's position; its wickets and shares "
+                        "are already added up. " + TOP_ORDER_NOTE)
+    return _warn_if_all(ToolResult(status="ok", data=data, meta=meta), args.scope)
+
+
 # ── leaderboard ──
 class LeaderboardArgs(Args):
     kind: Literal["batting", "bowling"]
@@ -403,8 +447,18 @@ PLAYER_STATS = Tool(
     "player_stats",
     "One player's batting, bowling and fielding figures: career totals, or split by year, phase, "
     "opponent, venue or season. It has no date range and can't combine splits (such as death overs "
-    "against Australia): say so rather than adding up or averaging rows yourself.",
+    "against Australia): say so rather than adding up or averaging rows yourself. For chasing or "
+    "batting first, matches won or lost, batting position or a date range, use innings_split.",
     PlayerStatsArgs, player_stats)
+
+INNINGS_SPLIT = Tool(
+    "innings_split",
+    "One player's batting or bowling over only the innings that pass every filter given: chasing "
+    "or batting first, match won or lost, own batting position, opponent and dates. Filters "
+    "combine, e.g. hundreds in successful chases is innings='chase' with result='won'. With "
+    "kind='bowling' it also counts wickets by the dismissed batter's position (top order, middle, "
+    "tail). It can't split by over or ball.",
+    InningsSplitArgs, innings_split)
 
 LEADERBOARD = Tool(
     "leaderboard",

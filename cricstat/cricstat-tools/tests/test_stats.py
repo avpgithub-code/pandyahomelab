@@ -194,3 +194,28 @@ def test_no_scope_means_odi(api):
                        ("leaderboard", {"kind": "batting", "metric": "runs"})):
         left_out = ok(api, tool, **args).data
         assert left_out == ok(api, tool, scope="ODI", **args).data and "note" not in left_out
+
+
+# ── innings_split (PHL-61) ──
+def test_innings_split_agrees_with_the_api(api, client):
+    raw = client.get("/v1/players/%s/innings-split?scope=ODI&innings=chase&result=lost"
+                     % KOHLI).json()["data"]["batting"]
+    r = ok(api, "innings_split", player_id=KOHLI, innings="chase", result="lost")
+    assert r.data["batting"]["runs"] == raw["runs"]
+    assert r.data["batting"]["average"] == cut(raw["average"])
+    assert r.data["scope"] == "ODI" and r.data["filters"] == {"innings": "chase", "result": "lost"}
+
+
+def test_innings_split_wickets_say_what_top_order_means(api):
+    board = ok(api, "leaderboard", kind="bowling", metric="wickets", gender="male", limit=1)
+    r = ok(api, "innings_split", player_id=board.data["players"][0]["player_id"], kind="bowling")
+    assert r.data["bowling"]["by_position"][0]["positions"] == "1-3"
+    assert "1-3" in r.data["note"]
+
+
+def test_innings_split_with_nothing_to_count(api):
+    r = TOOLS.call(api, "innings_split", {"player_id": KOHLI, "position": "9-11"})
+    assert r.status == "not_found" and "no batting innings" in r.data["reason"]
+    r = TOOLS.call(api, "innings_split", {"player_id": KOHLI, "kind": "bowling",
+                                          "position": "1-3"})
+    assert r.status == "unsupported"

@@ -28,7 +28,7 @@ It reads the serving database that `cricstat-pipeline build` produces and never 
 | `GET /v1/status` | Latest build + warnings, recent builds, last ingest runs, counts |
 | `GET /v1/meta/scopes` · `/meta/competitions?featured=` · `/meta/metrics` | Filters and definitions |
 | `GET /v1/search?q=&type=player\|team\|competition&gender=&limit=` | Ranked, with disambiguation facts |
-| `GET /v1/players/{id}` · `/career` · `/years` · `/phases` · `/splits?by=` · `/innings` | `scope=` ALL (default), TEST, ODI, T20I, LEAGUES, a league slug… |
+| `GET /v1/players/{id}` · `/career` · `/years` · `/phases` · `/splits?by=` · `/innings` · `/innings-split?kind=` | `scope=` ALL (default), TEST, ODI, T20I, LEAGUES, a league slug… |
 | `GET /v1/teams?gender=&type=` · `/teams/{slug}` · `/record` · `/results` · `/head-to-head` · `/home-away` · `/years` · `/top-players` | Team slug = name + men/women, e.g. `india-women` |
 | `GET /v1/admin/jobs` · `/v1/admin/overview` · `/v1/admin/golden` | **Internal** (P0.3b): for the admin portal over cricstat-network; Nginx must block `/cricket/api/v1/admin/`. `Cache-Control: no-store`; not in the OpenAPI schema |
 | `GET /openapi.json` | Schema. Swagger/ReDoc pages are off: they load scripts from a CDN, which the site's privacy promise rules out |

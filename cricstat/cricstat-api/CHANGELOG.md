@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (2026-12-31, PHL-61)
+- `GET /v1/players/{id}/innings-split`: a player's batting or bowling over the innings that pass every filter given
+  (innings=first|chase, result, position, opponent, from, to). Bowling includes wickets by the dismissed batter's
+  position (1-3, 4-7, 8-11). Read-only, from the existing tables.
+
 ### Added (2026-12-24, PHL-35)
 - `GET /v1/world-cups/finals`: ODI and T20I World Cup finals, newest first; filters format (default ODI), gender
   (default male) and year. Tournament names are listed in `matches_service.WORLD_CUPS`; qualifiers are left out.

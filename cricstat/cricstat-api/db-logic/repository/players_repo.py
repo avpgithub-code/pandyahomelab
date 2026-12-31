@@ -1,6 +1,6 @@
 """Player queries. Counts come from the marts and atoms; ratios from the F4 views where a view
 covers the request (career), otherwise application-logic/services/metrics.py computes them."""
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from db_logic.repository.db import ServingDB
 
@@ -85,6 +85,52 @@ def splits(db: ServingDB, player_key: int, scope: str, by: str) -> dict:
             % (cols, sums, table, ("JOIN " + join) if join else "", where, group),
             [player_key] + args)
     return out
+
+
+def innings_split(db: ServingDB, player_key: int, scope: str, kind: str, innings_of: Optional[str],
+                  result: Optional[str], positions: Optional[Tuple[int, int]],
+                  opponent_key: Optional[int], date_from: Optional[str],
+                  date_to: Optional[str]) -> Tuple[dict, List[dict]]:
+    """Totals over the player's innings that pass every filter and, for bowling, the wickets in
+    those innings by the dismissed batter's position. Super overs are left out. A chase is the
+    second innings, or the fourth of a Test."""
+    where, args = db.scopes().clause(scope, "a")
+    dates, dargs = _dates("a.start_date", date_from, date_to)
+    where, args = "a.player_key = ? AND a.is_super_over = 0 AND " + where + dates, \
+        [player_key] + args + dargs
+    join = ""
+    if result:
+        join = (" JOIN team_results t ON t.match_key = a.match_key AND t.team_key = a.team_key")
+        where, args = where + " AND t.outcome = ?", args + [result]
+    if innings_of == "chase":
+        where += " AND a.innings_no = CASE a.format_key WHEN 'TEST' THEN 4 ELSE 2 END"
+    elif innings_of == "first":
+        where += " AND a.innings_no = 1 AND a.format_key <> 'TEST'"
+    if positions:
+        where, args = where + " AND a.batting_position BETWEEN ? AND ?", args + list(positions)
+    if opponent_key is not None:
+        where, args = where + " AND a.opponent_key = ?", args + [opponent_key]
+    if kind == "batting":
+        totals = db.one(
+            "SELECT COUNT(DISTINCT a.match_key) AS matches, COUNT(*) AS innings,"
+            " SUM(a.runs) AS runs, SUM(a.balls_faced) AS balls_faced, SUM(a.is_out) AS outs,"
+            " MAX(a.runs) AS high_score, SUM(a.runs >= 100) AS hundreds,"
+            " SUM(a.runs >= 100 AND a.is_out = 0) AS hundreds_not_out,"
+            " SUM(a.runs BETWEEN 50 AND 99) AS fifties"
+            " FROM batting_innings a%s WHERE %s" % (join, where), args)
+        return totals, []
+    totals = db.one(
+        "SELECT COUNT(DISTINCT a.match_key) AS matches, COUNT(*) AS innings,"
+        " SUM(a.legal_balls) AS legal_balls, SUM(a.runs_conceded) AS runs_conceded,"
+        " SUM(a.wickets) AS wickets FROM bowling_innings a%s WHERE %s" % (join, where), args)
+    by_position = db.all(
+        "SELECT b.batting_position AS position, COUNT(*) AS wickets FROM bowling_innings a%s"
+        " JOIN dismissals d ON d.match_key = a.match_key AND d.innings_no = a.innings_no"
+        "  AND d.bowler_key = a.player_key AND d.credited_to_bowler = 1"
+        " JOIN batting_innings b ON b.match_key = d.match_key AND b.innings_no = d.innings_no"
+        "  AND b.player_key = d.player_out_key"
+        " WHERE %s GROUP BY b.batting_position" % (join, where), args)
+    return totals, by_position
 
 
 def innings(db: ServingDB, player_key: int, scope: str, date_from: Optional[str],
