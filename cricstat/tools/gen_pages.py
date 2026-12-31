@@ -82,9 +82,7 @@ def page(rel, path, title, desc, cur, body, scripts, og_type="website", extra_he
                        '<li><span class="soon" title="Coming in a later phase">Methodology <span class="soon-tag">soon</span></span></li>')
     c["nav_predictor"] = ('<li><a href="/cricket/predictor/"%s>ODI WC 2027</a></li>' % c["c_predictor"] if PREDICTOR_LIVE else
                           '<li><span class="soon" title="Coming in a later phase">ODI WC 2027 <span class="soon-tag">soon</span></span></li>')
-    # Not linked until Ask the Analyst goes live (PHL-57): only its own page shows it as a link.
-    c["nav_ask"] = ('<li><a href="/cricket/ask/" aria-current="page">Ask</a></li>' if c["c_ask"] else
-                    '<li><span class="soon" title="Coming in a later phase">Ask <span class="soon-tag">soon</span></span></li>')
+    c["nav_ask"] = '<li><a href="/cricket/ask/"%s>Ask</a></li>' % c["c_ask"]
     html = HEAD.format(title=title, desc=desc, path=path, v=V, og_type=og_type, extra_head=extra_head, og_image=og_image, **c) + body + FOOT.format(
         v=V, scripts="\n".join('<script src="%s"></script>' % s for s in scripts))
     os.makedirs(os.path.dirname(os.path.join(WEB, rel)) or WEB, exist_ok=True)
@@ -518,7 +516,7 @@ LIC = '''<header class="hero left"><div class="wrap">
   </div>
   <div class="grid">
     <div class="card"><h2>Privacy</h2><p class="dim">No cookies, and nothing is loaded from third parties. The team you follow is remembered in your browser only (local storage) and never sent to the server. Visits are counted the same way as on the rest of this site.</p><p style="margin-top:.6rem"><a href="/privacy/">Full privacy page →</a></p></div>
-    <div class="card"><h2>Disclaimers</h2><p class="dim">Statistics are derived from the source data and may differ from official records. Forecasts (the ODI World Cup 2027 predictor) are statistical estimates for education and entertainment, not tips and not betting advice. When the AI analyst arrives, every answer will show how it was computed.</p></div>
+    <div class="card"><h2>Disclaimers</h2><p class="dim">Statistics are derived from the source data and may differ from official records. Forecasts (the ODI World Cup 2027 predictor) are statistical estimates for education and entertainment, not tips and not betting advice. Every answer from the AI analyst shows how it was computed.</p></div>
     <div class="card"><h2>Corrections</h2><p class="dim">Spotted an error, or want details about a player reviewed or a photo removed? Email <a href="mailto:privacy@pandyahomelab.com">privacy@pandyahomelab.com</a> with the page and what looks wrong.</p></div>
   </div>
 </div></section>
@@ -572,7 +570,7 @@ if not PREDICTOR_LIVE:            # until the predictor page is public, the lice
         LIC = LIC.replace(l + "\n", "")
     LIC = LIC[:LIC.index('    <details class="flag-sources" id="venue-photos">')] + LIC[LIC.index("    </details>\n", LIC.index('id="venue-photos"')) + len("    </details>\n"):]
     LIC = LIC.replace(" For the ODI World Cup 2027 predictor only, Afghanistan's results come from a reviewed list (see Wikipedia above), so the forecast stays fair to every team.", "")
-    LIC = LIC.replace("Forecasts (the ODI World Cup 2027 predictor) are statistical estimates for education and entertainment, not tips and not betting advice. When the AI analyst arrives, every answer will show how it was computed.",
+    LIC = LIC.replace("Forecasts (the ODI World Cup 2027 predictor) are statistical estimates for education and entertainment, not tips and not betting advice. Every answer from the AI analyst shows how it was computed.",
                       "When forecasts and the AI analyst arrive, forecasts will be for education and entertainment, not betting advice, and every AI answer will show how it was computed.")
 
 
