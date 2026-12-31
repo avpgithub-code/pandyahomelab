@@ -64,6 +64,16 @@ def forget_old(saved, now: float) -> int:
 def interpreted(before: dict, steps: list[dict]) -> dict:
     """Who and what the conversation is about, from the arguments of this turn's tool calls. What
     this turn says nothing about stays as it was."""
+    return {**before, **_named(before, steps)}
+
+
+def this_turn(before: dict, steps: list[dict]) -> dict:
+    """Only what this turn's tool calls were about: the label under a reply. `before` still says
+    who a name or an id means."""
+    return _named(before, steps)
+
+
+def _named(before: dict, steps: list[dict]) -> dict:
     calls = [(s["name"], s["args"], json.loads(s["result"])) for s in steps
              if s.get("kind") == "tool" and not s["failed"]]
     names = {p["id"]: p["name"] for p in before.get("players", [])}
@@ -99,7 +109,7 @@ def interpreted(before: dict, steps: list[dict]) -> dict:
             formats.append(got.get("format") or args.get("format"))
         if name in ("leaderboard", "world_cup_final"):
             sides.append(SIDES.get(args.get("gender")))
-    out = dict(before)
+    out = {}
     # A look-up counts only where no figures were asked for by id, as with free-form SQL: a
     # second name is often looked up just to tell namesakes apart.
     players = _once(used or looked_up)

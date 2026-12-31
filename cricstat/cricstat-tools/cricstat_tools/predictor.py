@@ -201,6 +201,7 @@ def fixtures(client: ApiClient, args: FixturesArgs) -> ToolResult:
     if args.opponent and not args.team:
         raise ToolError("unsupported", "opponent needs a team too: give both teams' slugs.")
     d, meta = client.get(FORECAST + "/fixtures")
+    cup = client.get(FORECAST + "/latest").data["tournament"]
     upcoming = sorted((f for f in d["fixtures"] if not f.get("played")
                        and (not args.team or _plays(f, args.team))
                        and (not args.opponent or _plays(f, args.opponent))),
@@ -228,7 +229,9 @@ def fixtures(client: ApiClient, args: FixturesArgs) -> ToolResult:
                      "out of the tournament, or not be taking part." % args.team)
     if any("chances" not in f for f in upcoming[:len(kept)]):
         notes.append(meta["metrics"]["slot"])
-    return ToolResult(status="ok", data={"fixtures": kept, "notes": notes}, meta=meta,
+    dates = {"first_match": cup["start"], "last_match": cup["end"]}
+    return ToolResult(status="ok", data={"tournament": dates, "fixtures": kept, "notes": notes},
+                      meta=meta,
                       truncated=cut)
 
 
@@ -257,6 +260,8 @@ PREDICTOR_INFO = Tool(
 FIXTURES = Tool(
     "fixtures",
     "Upcoming 2027 men's ODI World Cup matches, with each side's chance of winning once the teams "
-    "are known. For when two teams meet, give team and opponent. It knows no other matches: "
+    "are known. For when the World Cup is played, give the tournament's first and last match "
+    "dates, not one match's; the Qualifier before it is a separate event. "
+    "For when two teams meet, give team and opponent. It knows no other matches: "
     "never use it to say when a team plays next outside the World Cup.",
     FixturesArgs, fixtures)

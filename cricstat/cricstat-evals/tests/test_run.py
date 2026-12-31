@@ -583,3 +583,16 @@ def test_saved_traces_load_into_phoenix_once(snap, tmp_path):
     assert said[1].endswith(" 0 new")
     marked = [s for s in stored.values() if "metadata" in s["attributes"]]
     assert marked and all(s["attributes"]["metadata"]["run"] == "r1" for s in marked)
+
+
+@pytest.mark.parametrize("text", ["Rohit has 75. Or did you want Deepti or Ishant Sharma?",
+                                  "Rohit has 75. There is also Deepti Sharma."])
+def test_no_did_you_mean_when_the_text_already_offers_that_player(text):
+    from cricstat_agent.loop import Submission, Turn, with_follow_up
+    result = ('{"status":"ok","data":{"player":{"name":"Rohit Sharma","team":"India",'
+              '"matches":500},"alternatives":[{"name":"Deepti Sharma","team":"India",'
+              '"matches":400}]}}')
+    turn = Turn(ask="q", attempt=Attempt(status="ok"), started="", seconds=0, steps=[
+        {"kind": "tool", "name": "resolve_player", "result": result}])
+    given = Submission(outcome="answer", values=["75"], text=text)
+    assert with_follow_up(turn, given).text == text

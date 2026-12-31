@@ -112,8 +112,9 @@ class Agent:
         turn, about = state["turn"], state.get("about", {})
         out: State = {"started": state.get("started") or self.today()}
         given = turn.attempt.response
-        forecast = False
+        forecast, label = False, {}
         if turn.attempt.status == "ok" and given:
+            label = memory.this_turn(about, turn.steps)
             about = memory.interpreted(about, turn.steps)
             earlier = state.get("exchanges", [])
             # With nothing looked up, a reply can only repeat what the last one said.
@@ -125,7 +126,7 @@ class Agent:
                     "found": state.get("found", False) or bool(checks.found_by(turn.steps))}
         # A label for figures: a clarification or a refusal gives none.
         out["turn"] = turn.model_copy(update={
-            "about": memory.shown(about),
+            "about": memory.shown(label),
             "forecast": forecast and given.outcome == "answer"})
         return out
 
