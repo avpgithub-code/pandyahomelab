@@ -83,6 +83,10 @@ PARTIAL = ("The record of %s here is partial: the data starts in %s and holds %d
            "in the answer.")
 
 
+NOT_COVERED = ("%s plays for %s. %s Say so in the answer, and give what is there, such as "
+               "league figures.")
+
+
 MISSPELLED = ("No player's name is spelled %r; the closest is %s, so the visitor most likely "
               "mistyped it. Answer for that player, and begin the reply by saying you took the "
               "name as %s.")
@@ -108,7 +112,9 @@ def _resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     ranked = [(tier.get(p["match"], 2),
                {"player_id": p["player_id"], "name": p["full_name"] or p["name"],
                 "gender": p["gender"], "team": p["main_team"], "matches": p["matches"],
-                "years": p["years"]}) for p in found["players"]]
+                "years": p["years"],
+                **({"coverage_note": p["coverage_note"]} if p.get("coverage_note") else {})})
+              for p in found["players"]]
     if not ranked:
         return ToolResult(status="not_found", meta=meta, data={
             "reason": "No player matches %r. Check the spelling or try the surname." % args.name})
@@ -201,6 +207,9 @@ def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
         r.data = {"reason": gone(*legend)}
     elif legend:
         _add_note(r, "Not to be confused with: " + gone(*legend))
+    player = r.data["player"] if r.status == "ok" else {}
+    if player.get("coverage_note"):
+        _add_note(r, NOT_COVERED % (player["name"], player["team"], player["coverage_note"]))
     # Otherwise 'ok' is only ever an exact or start-of-word match, and the search matched a name
     # the data holds, even when another one is shown.
     if r.status == "ok" and not _guessed(r) and not _shows(r.data["player"]["name"], args.name):

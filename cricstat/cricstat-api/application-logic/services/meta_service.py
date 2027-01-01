@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
-from application_logic.services import spelling
+from application_logic.services import countries, spelling
 from application_logic.services.common import gender, team_slugs
 from application_logic.services.players_service import PHOTO_PATH
 from application_logic.services.slugs import GENDER, full_name, player_slug
@@ -109,7 +109,8 @@ def _player(r: dict, match: str) -> dict:
             "slug": player_slug(r["name"], r["player_id"]),
             "match": match,
             "gender": r["gender"], "gender_label": GENDER.get(r["gender"]),
-            "main_team": r["main_team"], "matches": r["matches"],
+            "main_team": countries.listed().get(r["player_id"], r["main_team"]),
+            "coverage_note": countries.coverage_note(r["player_id"]), "matches": r["matches"],
             "years": "%s–%s" % ((r["first_date"] or "")[:4], (r["last_date"] or "")[:4])}
 
 

@@ -7,7 +7,7 @@ this data into HTML). Thin pages stay usable but get noindex, so they don't coun
 """
 from typing import Dict, List, Optional
 
-from application_logic.services import ages
+from application_logic.services import ages, countries
 from application_logic.services.common import team_slugs
 from application_logic.services.golden import trunc2
 from application_logic.services.meta_service import SCOPE_LABELS
@@ -85,8 +85,7 @@ def player_page(db: ServingDB, slug: str, min_intl: int, min_league: int) -> dic
     gender = scopes[0]["gender"] if scopes else None
     slugs = team_slugs(db)
     teams = players_repo.teams(db, key)
-    main = next((t for t in teams if t["team_type"] == "international"),
-                teams[0] if teams else None)
+    main = countries.main_team(p["player_id"], gender, teams)
     team = None if main is None else {
         "name": main["name"], "slug": slugs.find(main["name"], main["gender"], main["team_type"]),
         "team_type": main["team_type"]}

@@ -369,3 +369,15 @@ def test_a_misspelled_shared_surname_still_means_the_man(name):
     http = httpx.Client(transport=httpx.MockTransport(reply), base_url="http://cricstat")
     r = call(ApiClient(http=http), "resolve_player", name=name)
     assert r.status == "ok" and asked[0] == "Marvan Atapattu"
+
+
+def test_a_listed_country_finds_the_player_and_says_what_is_missing():
+    row = {"player_id": "5f547c8b", "name": "Rashid Khan", "full_name": "Rashid Khan",
+           "gender": "male", "main_team": "Afghanistan", "matches": 411, "match": "exact",
+           "coverage_note": "Afghanistan men's matches are not in the data.", "years": "2016–2026"}
+    api = ApiClient(http=httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(
+        200, json={"meta": {"build_id": 1}, "data": {"players": [row], "teams": []}})),
+        base_url="http://cricstat"))
+    r = call(api, "resolve_player", name="Rashid Khan", team="Afghanistan")
+    assert r.status == "ok" and r.data["player"]["team"] == "Afghanistan"
+    assert "Afghanistan men's matches are not in the data." in r.data["note"]

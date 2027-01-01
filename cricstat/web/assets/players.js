@@ -263,6 +263,7 @@
             h("div", { class: "stack", style: "gap:.5rem;flex:1 1 280px" }, [
               h("h1", { style: "font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;letter-spacing:-.02em" }, p.full_name || p.name),
               h("div", { class: "row", style: "gap:.4rem" }, chips),
+              p.coverage_note ? h("p", { class: "tiny dim" }, p.coverage_note) : null,
               playedFor(p.teams),
               bornLine(p), photoCredit(p)]),
             team && team.team_type === "international" && team.slug ? h("a", { class: "btn ghost", href: "/cricket/countries/" + team.slug + "/" }, [C.teamBadge(team.name, "sm"), team.name + " team page"]) : null]),

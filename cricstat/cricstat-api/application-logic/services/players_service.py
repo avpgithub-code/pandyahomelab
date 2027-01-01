@@ -2,7 +2,7 @@
 import re
 from typing import Dict, List, Optional, Tuple
 
-from application_logic.services import ages, metrics
+from application_logic.services import ages, countries, metrics
 from application_logic.services.common import catalog_defs, dates, page, team_slugs
 from application_logic.services.slugs import GENDER, full_name, player_slug
 from db_logic.repository import meta_repo, pages_repo, players_repo
@@ -125,13 +125,16 @@ def profile(db: ServingDB, player_id: str) -> Tuple[dict, dict]:
     basis = next((s["scope"] for s in scopes if s["scope"] == "ALL"),
                  scopes[0]["scope"] if scopes else None)
     role = derive_role(players_repo.career(db, p["player_key"], basis)) if basis else None
-    main = next((t for t in teams if t["team_type"] == "international"),
-                teams[0] if teams else None)
+    main = countries.main_team(p["player_id"], gender, teams)
+    if main and "slug" not in main:             # a listed country: it has no team page here
+        main = dict(main, slug=slugs.find(main["name"], main["gender"], main["team_type"]),
+                    matches=None, first_date=None, last_date=None)
     variants = pages_repo.name_variants(db, p["player_key"])
     born = ages.known_birth(p["date_of_birth"], *ages.span(scopes))
     data = dict(_ref(p), full_name=full_name(p["name"], variants, p["wd_name"]),
                 unique_name=p["unique_name"], gender=gender,
                 gender_label=GENDER.get(gender), main_team=main, role=role,
+                coverage_note=countries.coverage_note(p["player_id"]),
                 bio={"wikidata_qid": p["wikidata_qid"], "date_of_birth": born,
                      "age": ages.age(born, data_as_of(db)),
                      "birthplace": p["birthplace"], "country_for_sport": p["country_for_sport"],
