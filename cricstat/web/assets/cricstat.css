@@ -576,6 +576,16 @@ a.about-trigger[aria-current="page"] { background: rgba(255,153,51,.22); border-
 .wc-limits-list b { color: var(--text); }
 .wc-li-icon { flex: 0 0 1.6rem; text-align: center; font-size: 1.05rem; color: var(--saffron); font-weight: 800; }
 @media (max-width: 600px) { .wc-follow-big b { font-size: 1.35rem; } .wc-champ { min-width: 150px; } }
+/* "Ask about this prediction" (PHL-58) */
+.wc-ask { margin: .9rem 0 .2rem; max-width: 980px; }
+.wc-ask[hidden] { display: none; }
+.wc-ask h2 { font-family: var(--mono); font-size: .75rem; letter-spacing: .2em; text-transform: uppercase;
+  margin: 0 0 .7rem; color: var(--saffron); }
+.wc-ask-list { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.wc-ask-list .btn { justify-content: flex-start; text-align: left; border-radius: var(--radius);
+  padding: .6rem .9rem; line-height: 1.4; background: transparent; }
+.wc-ask p { margin: .6rem 0 0; }
+@media (max-width: 600px) { .wc-ask-list { grid-template-columns: 1fr; } }
 /* Who wins donut in the predictor hero (top five + all others, ≤ 6 segments) */
 .wc-hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem 2.5rem; align-items: center; }
 .wc-donut { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; }
