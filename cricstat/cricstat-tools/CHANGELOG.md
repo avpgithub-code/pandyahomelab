@@ -1,6 +1,7 @@
 # Changelog — cricstat-tools
 
 ## 0.1.0 (unreleased)
+- `resolve_player`: Afghanistan's men are found under Afghanistan, and the result says their country's matches are not in the data (PHL-36).
 - The "Did you mean ...?" line offers a player from the same side (men's or women's) before the other (PHL-74).
 - `leaderboard` ranks World Cup matches only with `world_cup` (ODI or T20, men's unless said), ranks highest
   score (`best`) and stumpings (kind `fielding`), and says what a World Cup ranking counted (PHL-71).

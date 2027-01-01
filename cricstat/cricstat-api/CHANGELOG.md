@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed (2027-01-01, PHL-36)
+- A composite side (ICC World XI, Asia XI, Africa XI, World XI) is never a player's `main_team`; its matches still count.
+- Afghanistan's men are withheld from the match data, so 38 reviewed players are listed in
+  `application-logic/services/player_country.csv` and shown as Afghanistan. Search and profile give them a `coverage_note`.
+
 ### Added (2027-01-01, PHL-71)
 - `GET /v1/leaderboards/{kind}` takes `tournament=world-cup` (with scope ODI or T20I and a gender): only that
   World Cup's matches, under every name it has had; qualifiers are left out.

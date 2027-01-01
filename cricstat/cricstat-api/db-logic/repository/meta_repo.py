@@ -67,7 +67,10 @@ _CANDIDATES = (
     "  (SELECT GROUP_CONCAT(v.name, '|') FROM player_names v WHERE v.player_key = p.player_key"
     "   AND v.source = 'register_variant') AS variants,"
     "  (SELECT t.name FROM player_teams pt JOIN teams t USING (team_key)"
-    "   WHERE pt.player_key = p.player_key ORDER BY t.team_type = 'club', pt.matches DESC"
+    "   WHERE pt.player_key = p.player_key"
+    # Composite sides, as in application-logic/services/countries.py: no one's team (PHL-36).
+    "   AND t.name NOT IN ('Asia XI', 'Africa XI', 'ICC World XI', 'World XI')"
+    "   ORDER BY t.team_type = 'club', pt.matches DESC"
     "   LIMIT 1) AS main_team"
     " FROM hits h JOIN players p USING (player_key)"
     " LEFT JOIN player_bio b USING (player_key)"

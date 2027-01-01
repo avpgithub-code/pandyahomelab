@@ -36,7 +36,11 @@ TITLE = {  # Cricsheet team name → Commons file (when not "Flag of <name>.svg"
     "Maldives": "Flag of Maldives.svg", "Ivory Coast": "Flag of Côte d'Ivoire.svg",
     "Swaziland": "Flag of Eswatini.svg", "Turks and Caicos Island": "Flag of the Turks and Caicos Islands.svg",
     "Timor-Leste": "Flag of East Timor.svg", "St Helena": "Flag of Saint Helena.svg",
+    # The flag Afghanistan's cricket team plays under (the 2013–2021 tricolour).
+    "Afghanistan": "Flag of Afghanistan (2013–2021).svg",
 }
+# Countries shown on player pages that have no team in the match data (player_country.csv, PHL-36).
+EXTRA = {"Afghanistan"}
 
 
 def get(url, binary=False):
@@ -52,7 +56,7 @@ def slug(name):
 
 def main():
     teams = get(API + "/v1/teams?type=international")["data"]
-    names = sorted({t["name"] for t in teams if t["matches"] >= 20} - SKIP)
+    names = sorted({t["name"] for t in teams if t["matches"] >= 20} - SKIP | EXTRA)
     os.makedirs(OUT, exist_ok=True)
     flags, skipped = {}, []
     for name in names:
