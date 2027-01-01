@@ -85,6 +85,8 @@
       C.countUp(document.getElementById("k-matches"), data.counts.matches);
       const d = document.getElementById("k-deliveries");
       if (d) C.scoreText(d, C.compact(data.build.deliveries));
+      const balls = document.getElementById("k-balls-text");
+      if (balls) balls.textContent = C.compact(data.build.deliveries).replace("M", " million");
       C.countUp(document.getElementById("k-players"), data.counts.players);
       C.countUp(document.getElementById("k-teams"), data.counts.teams);
     } catch (e) { /* the hero still reads fine without numbers */ }

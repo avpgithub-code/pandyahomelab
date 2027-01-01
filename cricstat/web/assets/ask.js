@@ -165,6 +165,101 @@
     box.value = b.textContent; count(); box.focus();
   }));
 
+  /* The boxes beside the question (PHL-70). One fact per box per visit, chosen at random; nothing rotates.
+     "Ask about this" fills the question box and does not send. */
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const whole = (n) => n.toLocaleString("en-GB");
+  function fillBox(id, f) {
+    const el = $(id), part = (cls) => el.querySelector(cls), button = part(".btn");
+    window.cricstat.scoreText(part(".ask-num"), f.num);
+    part(".ask-unit").textContent = f.unit;
+    part(".ask-fact").textContent = f.text;
+    part(".ask-note").textContent = f.note || "";
+    button.hidden = !f.question;
+    button.onclick = f.question ? () => { box.value = f.question; count(); box.focus(); } : null;
+    el.hidden = false;
+  }
+
+  /* World Cup records, men's ODI World Cups 2003 to 2023. Saved here: they don't move before 2 October 2027.
+     Once 2027 matches are in the data, refresh them. No "Ask about this": Ask can't limit a ranking
+     to World Cup matches. */
+  const RECORDS = [
+    ["1,673", "runs", "Virat Kohli has the most runs, ahead of Kumar Sangakkara's 1,525."],
+    ["13", "stumpings", "Kumar Sangakkara has the most stumpings. MS Dhoni is next with 7."],
+    ["61", "wickets", "Mitchell Starc has the most wickets, ahead of Muttiah Muralitharan's 52."],
+    ["237", "highest score", "Martin Guptill's 237 is the highest score, ahead of Chris Gayle's 215."],
+    ["49", "sixes", "Rohit Sharma has hit the most sixes, two more than Chris Gayle."],
+  ];
+  const record = pick(RECORDS);
+  fillBox("box-wc", { num: record[0], unit: record[1], text: record[2],
+    note: "Men's ODI World Cups, 2003 to 2023. Matches against Afghanistan are not counted." });
+
+  /* Days to the first match, from the visitor's clock; gone after the final. */
+  function road() {
+    const now = Date.now(), start = Date.UTC(2027, 9, 2), over = Date.UTC(2027, 10, 22);
+    if (now >= over) return;
+    const on = now >= start, question = "Which team has the best chance of winning the 2027 World Cup?";
+    const starts = on ? "" : "Starts 2 October 2027.";   // the seal names the hosts
+    const show = (forecast, note) => fillBox("box-road", {
+      num: on ? "LIVE" : String(Math.ceil((start - now) / 864e5)),
+      unit: on ? "The World Cup is on" : "days to go",
+      text: (starts + forecast).trim(), question, note });
+    show("", "");
+    getJson("/cricket/api/v1/forecasts/wc-2027/latest").then(({ data }) => {
+      const top = data.teams.slice().sort((a, b) => b.probabilities.champion - a.probabilities.champion).slice(0, 3);
+      show(" cricstat's forecast: " + top.map((t) => t.team + " " + (100 * t.probabilities.champion).toFixed(1) + "%").join(", ") + ".",
+        "A statistical estimate, not a tip or betting advice. Results to " + date(data.forecast.data_as_of) + ".");
+    }).catch(() => { /* the countdown stands on its own */ });
+  }
+  road();
+
+  /* Did you know: read from the stats API, so the figures follow the data. Hidden if the request fails. */
+  const name = (r) => r.full_name || r.name;
+  // A leaderboard's top two as a fact; a tie for first says "joint".
+  function leader(query, value, f) {
+    return async () => {
+      const { data, meta } = await getJson("/cricket/api/v1/leaderboards/" + query + "&limit=2");
+      const [a, b] = data, num = value(a), tie = value(b) === num;
+      return { num, unit: f.unit, question: f.question,
+        text: tie ? name(a) + " and " + name(b) + " are joint " + f.joint + "." : f.text(name(a), name(b), value(b)),
+        note: (f.note ? f.note(meta) + " " : "") + "Data up to " + date(meta.data_as_of) + "." };
+    };
+  }
+  const FACTS = [
+    leader("batting?metric=sixes&scope=T20I&gender=male", (r) => whole(r.sixes), {
+      unit: "sixes", joint: "first for sixes in men's T20Is", question: "Who has hit the most sixes in men's T20Is?",
+      text: (a, b, n) => a + " has hit the most sixes in men's T20Is, ahead of " + b + "'s " + n + "." }),
+    leader("bowling?metric=economy&scope=T20I&gender=male&phase=death", (r) => window.cricstat.ratio(r.economy), {
+      unit: "economy at the death", joint: "best for death-overs economy in men's T20Is",
+      question: "Best death-overs economy in men's T20Is",
+      text: (a) => a + " has the best death-overs economy in men's T20Is.",
+      note: (m) => "At least " + whole(m.qualification.min_balls) + " balls." }),
+    leader("batting?metric=hundreds&scope=ODI&gender=female&from=2015-01-01", (r) => whole(r.hundreds), {
+      unit: "ODI hundreds", joint: "first for women's ODI hundreds since 2015",
+      question: "Most ODI hundreds by women since 2015",
+      text: (a, b, n) => a + " has the most women's ODI hundreds since 2015, ahead of " + b + " with " + n + "." }),
+    leader("bowling?metric=wickets&scope=TEST&gender=male", (r) => whole(r.wickets), {
+      unit: "Test wickets", joint: "first for men's Test wickets since December 2001",
+      question: "Who has taken the most wickets in men's Tests?",
+      text: (a, b, n) => a + " has the most men's Test wickets since December 2001, ahead of " + b + " with " + n + "." }),
+    leader("bowling?metric=wickets&scope=T20I&gender=female", (r) => whole(r.wickets), {
+      unit: "T20I wickets", joint: "first for women's T20I wickets",
+      question: "Who has taken the most wickets in women's T20Is?",
+      text: (a, b, n) => a + " has the most women's T20I wickets, ahead of " + b + " with " + n + "." }),
+    leader("batting?metric=strike_rate&scope=T20I&gender=male", (r) => window.cricstat.ratio(r.strike_rate), {
+      unit: "strike rate", joint: "best for strike rate in men's T20Is",
+      question: "Best batting strike rate in men's T20Is",
+      text: (a) => a + " has the best batting strike rate in men's T20Is.",
+      note: (m) => "At least " + whole(m.qualification.min_balls) + " balls faced." }),
+    async () => {
+      const { data, meta } = await getJson("/cricket/api/v1/status");
+      return { num: window.cricstat.compact(data.build.deliveries), unit: "balls bowled",
+        text: "cricstat holds every ball of " + whole(data.counts.matches) + " matches, men's and women's.",
+        question: "How many matches does cricstat cover?", note: "Data up to " + date(meta.data_as_of) + "." };
+    },
+  ];
+  pick(FACTS)().then((f) => fillBox("box-dyk", f)).catch(() => { /* the box stays hidden */ });
+
   getJson("/cricket/api/v1/health").then((s) => {
     asOf = s.data_as_of;
     if (asOf) $("ask-asof").textContent = "The data goes up to " + date(asOf) + ".";
