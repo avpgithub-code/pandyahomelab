@@ -22,10 +22,11 @@
 
   const LOW = 3;   // this few left and the whole line is highlighted
 
-  function quota(left) {
+  function quota(left, closed) {
     const el = $("ask-quota"), known = left !== null && left !== undefined;
     el.classList.toggle("ask-low", known && left <= LOW);
     if (!known) { el.textContent = "Resets at midnight UTC"; return; }
+    if (closed) { el.textContent = "Today's limit for all visitors is reached; come back after midnight UTC"; return; }
     if (!left) { el.textContent = "No questions left today; come back after midnight UTC"; return; }
     el.replaceChildren(h("strong", { class: "ask-left" }, String(left)),
       (left === 1 ? " question" : " questions") + " left today (resets at midnight UTC)");
@@ -141,7 +142,7 @@
     return res.json();
   }
   function loadQuota() {
-    getJson(ASK + "/quota").then((q) => quota(q.remaining_today), () => quota(null));
+    getJson(ASK + "/quota").then((q) => quota(q.remaining_today, q.closed_today), () => quota(null));
   }
 
   form.addEventListener("submit", (e) => {

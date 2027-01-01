@@ -89,6 +89,7 @@ class Service:
         self.ledger = limits.Caps(limits.DailyLedger(self.data, day_cap, now),
                                   limits.MonthlyLedger(self.data, cap, now))
         self.visitors = limits.Visitors(self.data / "visitors.sqlite", each, now)
+        self.closed_on = None           # the day the shared daily cap last turned someone away
         self.trace = tracing.from_env(self.settings, env)
         self._built: tuple[str, Agent] | None = None
         self._building = threading.Lock()
@@ -274,6 +275,7 @@ def ask_agent(service: Service, conversation: str, question: str,
         raise HTTPException(503, "Unavailable: %s." % e) from None
     except limits.DayCapReached as e:
         log.warning("daily cap: %s", e)
+        service.closed_on = service.now().date()
         raise HTTPException(429, "Today's limit for all visitors is reached; please come back "
                                  "tomorrow.", until_tomorrow(service)) from None
     except CapReached as e:
@@ -282,6 +284,7 @@ def ask_agent(service: Service, conversation: str, question: str,
     except ModelError as e:                              # the key, the credit or the model name
         log.error("model refused: %s", str(e)[:200])
         raise HTTPException(502, "The model can't be used at the moment.") from None
+    service.closed_on = None                             # the model could be asked, so it is open
     given = turn.attempt.response
     if turn.attempt.status != "ok" or not given:
         log.warning("no answer: %s", turn.attempt.status)
@@ -334,7 +337,9 @@ def create_app(service: Service) -> FastAPI:
     def quota(request: Request):
         who = visitor(service, request)
         left = service.visitors.limit if who is None else service.visitors.left(who)
-        return {"remaining_today": left, "limit_today": service.visitors.limit,
+        closed = service.closed_on == service.now().date()   # forgotten if the agent restarts
+        return {"remaining_today": 0 if closed else left, "closed_today": closed,
+                "limit_today": service.visitors.limit,
                 "resets_at": limits.midnight(service.now()).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
     @app.post("/v1/ask")

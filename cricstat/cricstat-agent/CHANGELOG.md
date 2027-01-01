@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 ### Changed
+- `/v1/quota` says when the shared daily cap has closed Ask (`closed_today`), so the page can say so instead of
+  showing questions left. Known only once someone has been turned away, and forgotten on a restart (PHL-74).
+- The "Did you mean ...?" line offers a player from the same side first (PHL-74).
 - Answers who has the most runs, wickets, sixes or stumpings, and the highest score, in ODI and T20 World Cups,
   men's or women's (PHL-71).
 - Answers how old a player is, and who is oldest or youngest among those still playing, saying what that means

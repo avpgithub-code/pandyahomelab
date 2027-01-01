@@ -62,11 +62,12 @@ def test_tool_results_are_never_written(tmp_path):
 
 
 def test_a_withheld_reply_is_remembered_as_the_visitor_saw_it(tmp_path):
-    a, script = agent(tmp_path, submit("12000"), submit(outcome="refusal"))
+    figure = "918273645546"          # long: the saved file holds random digits of its own (PHL-74)
+    a, script = agent(tmp_path, submit(figure), submit(outcome="refusal"))
     a.ask("t", "How many?")
     a.ask("t", "Sure?")
     assert "A: " + checks.NO_DATA in script.seen[1][0][1]
-    assert b"12000" not in on_disk(tmp_path)
+    assert figure.encode() not in on_disk(tmp_path)
 
 
 def test_a_turn_without_a_reply_changes_nothing(tmp_path):

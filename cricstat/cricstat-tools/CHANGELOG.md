@@ -1,6 +1,7 @@
 # Changelog — cricstat-tools
 
 ## 0.1.0 (unreleased)
+- The "Did you mean ...?" line offers a player from the same side (men's or women's) before the other (PHL-74).
 - `leaderboard` ranks World Cup matches only with `world_cup` (ODI or T20, men's unless said), ranks highest
   score (`best`) and stumpings (kind `fielding`), and says what a World Cup ranking counted (PHL-71).
 - A misspelled player name is answered when one well-known player clearly matches, saying who was assumed, and
