@@ -154,10 +154,15 @@ def did_you_mean(data) -> Optional[str]:
     if not isinstance(data, dict) or not data.get("player") or not data.get("alternatives"):
         return None
     chosen = data["player"]
-    for a in data["alternatives"]:
-        if a["matches"] >= OFFER_SHARE * chosen["matches"]:
-            return "Did you mean %s%s?" % (a["name"], " (%s)" % a["team"] if a.get("team") else "")
-    return None
+    close = [a for a in data["alternatives"] if a["matches"] >= OFFER_SHARE * chosen["matches"]]
+    if not close:
+        return None
+    # Someone from the same side first ("Sharma" → Rohit offers Ishant, not Deepti). A listed
+    # namesake (PHL-41) was put first on purpose and stays there.
+    listed = "The surname alone was read as" in str(data.get("note", ""))
+    same = [a for a in close if a.get("gender") == chosen.get("gender")]
+    a = close[0] if listed or not same else same[0]
+    return "Did you mean %s%s?" % (a["name"], " (%s)" % a["team"] if a.get("team") else "")
 
 
 def _add_note(r: ToolResult, note: str) -> ToolResult:

@@ -211,6 +211,18 @@ def test_did_you_mean_names_the_runner_up_unless_it_is_tiny():
     assert did_you_mean({"candidates": []}) is None
 
 
+def test_did_you_mean_offers_the_same_side_first():
+    from cricstat_tools.resolvers import did_you_mean
+    rohit = {"name": "Rohit Sharma", "team": "India", "matches": 792, "gender": "male"}
+    deepti = {"name": "Deepti Sharma", "team": "India", "matches": 383, "gender": "female"}
+    ishant = {"name": "Ishant Sharma", "team": "India", "matches": 347, "gender": "male"}
+    said = did_you_mean({"player": rohit, "alternatives": [deepti, ishant]})
+    assert said == "Did you mean Ishant Sharma (India)?"
+    # Nobody close enough on the same side: the other one is still offered.
+    said = did_you_mean({"player": rohit, "alternatives": [deepti]})
+    assert said == "Did you mean Deepti Sharma (India)?"
+
+
 def test_every_listed_legend_is_found_by_full_name_and_by_surname_only_where_marked():
     from cricstat_tools.legends import LEGENDS, legend_for
     assert len(LEGENDS) == 46

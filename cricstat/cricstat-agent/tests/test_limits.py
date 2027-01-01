@@ -35,7 +35,8 @@ def test_a_visitor_has_so_many_questions_a_day(make):
     assert over.status_code == 429 and over.headers["retry-after"] == "7201"
     assert len(script.systems) == 2
     assert http.get("/v1/quota", headers=ME).json() == {
-        "remaining_today": 0, "limit_today": 2, "resets_at": "2027-02-01T00:00:00Z"}
+        "remaining_today": 0, "closed_today": False, "limit_today": 2,
+        "resets_at": "2027-02-01T00:00:00Z"}
     other = {"cf-connecting-ip": "203.0.113.8"}
     assert ask(http, other).json()["remaining_today"] == 1
     clock.t = datetime(2027, 2, 1, tzinfo=UTC)
@@ -87,6 +88,20 @@ def test_the_day_cap_stops_everyone_until_midnight(make):
     service, _ = make(AGENT_DAILY_CAP_USD="0.000001", **PAID)
     r = ask(web(service)[1], {})
     assert r.status_code == 429 and "tomorrow" in r.json()["detail"] and r.headers["retry-after"]
+
+
+def test_the_quota_says_when_the_day_cap_has_closed_ask(make):
+    clock = Clock()
+    service, _ = make(now=clock, AGENT_DAILY_CAP_USD="0.000001", **PAID, **PROXIED)
+    http = web(service)[1]
+    assert http.get("/v1/quota", headers=ME).json()["closed_today"] is False
+    assert ask(http).status_code == 429
+    for who in (ME, {"cf-connecting-ip": "203.0.113.8"}):   # closed to every visitor
+        quota = http.get("/v1/quota", headers=who).json()
+        assert quota["closed_today"] is True and quota["remaining_today"] == 0
+    clock.t = datetime(2027, 2, 1, tzinfo=UTC)
+    quota = http.get("/v1/quota", headers=ME).json()
+    assert quota["closed_today"] is False and quota["remaining_today"] == 20
 
 
 def test_a_request_stopped_by_one_cap_is_not_counted_in_another(tmp_path):
