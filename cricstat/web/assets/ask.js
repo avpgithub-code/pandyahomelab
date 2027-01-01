@@ -165,6 +165,14 @@
     box.value = b.textContent; count(); box.focus();
   }));
 
+  // A link from another page may carry a question after "#q=" (PHL-58): fill the box, never send it.
+  (function fromLink() {
+    if (!location.hash.startsWith("#q=")) return;
+    try { box.value = decodeURIComponent(location.hash.slice(3)).slice(0, box.maxLength); } catch (e) { return; }
+    history.replaceState(null, "", location.pathname);   // a reload keeps what the visitor has typed since
+    count(); box.focus();
+  })();
+
   /* The boxes beside the question (PHL-70). One fact per box per visit, chosen at random; nothing rotates.
      "Ask about this" fills the question box and does not send. */
   const pick = (list) => list[Math.floor(Math.random() * list.length)];

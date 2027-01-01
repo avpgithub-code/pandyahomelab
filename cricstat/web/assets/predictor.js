@@ -64,6 +64,20 @@
           "Super 7 " + pct(p.super7) + " · semi-final " + pct(p.semi) + " · final " + pct(p.final))])]),
       h("div", { class: "field" }, [h("label", { for: "wc-follow-sel" }, "Following"), sel,
         h("span", { class: "tiny muted" }, "Remembered in this browser only — no cookies")])]));
+    askBox(t.team);
+  }
+
+  // Example questions that open the Ask page (PHL-58). The question travels after "#", so it never reaches a server
+  // log; ask.js fills the box and does not send.
+  function askBox(team) {
+    const own = team + (team.endsWith("s") ? "'" : "'s");
+    C.fill(document.querySelector("#wc-ask .wc-ask-list"), [
+      "What are " + own + " chances of winning the 2027 World Cup?",
+      "How likely are " + team + " to reach the semi-finals in 2027?",
+      "When do India play Pakistan at the 2027 World Cup?",
+      "How accurate has the forecast model been?"].map((q) =>
+      h("a", { class: "btn", href: "/cricket/ask/#q=" + encodeURIComponent(q) }, q)));
+    document.getElementById("wc-ask").hidden = false;
   }
 
   // ── Who wins: donut, top five + everyone else (≤ 6 segments: a part-to-whole glance; the table

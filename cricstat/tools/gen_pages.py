@@ -21,7 +21,7 @@ else:
     WEB = os.path.join(CRICSTAT, "tools", "staging", "web")
     if not os.path.isdir(WEB):
         shutil.copytree(os.path.join(CRICSTAT, "web"), WEB)
-V = "136"
+V = "137"
 # P1.6 ships in two parts: False = the approved non-predictor pages only (nav "ODI WC 2027 soon", no predictor page,
 # no model numbers on the map, no predictor rows on the licences page). True at the full P1.6 deploy.
 PREDICTOR_LIVE = os.environ.get("CRICSTAT_PREDICTOR_LIVE", "1") == "1"   # live since the P1.6 launch; CRICSTAT_PREDICTOR_LIVE=0 builds the old partial set
@@ -332,6 +332,11 @@ PREDICTOR = '''<header class="hero left wc-hero">
     <p class="wc-answer" id="wc-answer"></p>
     <p class="wc-stamp tiny muted" id="wc-stamp">Loading the latest forecast…</p>
     <div id="wc-follow" class="wc-follow" aria-live="polite"></div>
+    <div class="card wc-ask" id="wc-ask" hidden>
+      <h2>Ask about this prediction</h2>
+      <div class="wc-ask-list"></div>
+      <p class="tiny muted">Opens Ask the Analyst with the question filled in. Nothing is sent until you press Ask.</p>
+    </div>
     <p class="wc-caveats tiny">Our model, not a tip · it doesn't know squads, injuries or pitches yet · Afghanistan's results come from a reviewed list · <a href="#wc-limits">Strengths &amp; limits ↓</a></p>
    </div>
    <figure class="wc-donut" id="wc-donut" aria-label="Share of simulated tournaments won, by team"></figure>
