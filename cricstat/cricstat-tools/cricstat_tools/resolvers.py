@@ -54,7 +54,12 @@ def _candidates(rows: List[dict], meta: dict, status: str = "ambiguous",
 def _found(key: str, rows: List[dict], chosen: dict, meta: dict,
            note: Optional[str] = None) -> ToolResult:
     """The answer, plus who else the name could have meant, so the choice can be shown."""
-    others, cut = fit([r for r in rows if r is not chosen], 3)
+    rest = [r for r in rows if r is not chosen]
+    if key == "player":
+        # Players from the other side are left out when someone from the same side fits: the model
+        # named whoever it was handed ("Sharma" → Rohit, then Deepti; PHL-74). Teams keep both.
+        rest = [r for r in rest if r["gender"] == chosen["gender"]] or rest
+    others, cut = fit(rest, 3)
     data = {key: chosen, "alternatives": others}
     if note and others:
         data["note"] = note

@@ -223,6 +223,23 @@ def test_did_you_mean_offers_the_same_side_first():
     assert said == "Did you mean Deepti Sharma (India)?"
 
 
+@pytest.mark.parametrize("others, offered", [
+    ([("Deepti Sharma", "female", 383), ("Ishant Sharma", "male", 347)], ["Ishant Sharma"]),
+    # Nobody else from the chosen side fits: the other side is still offered.
+    ([("Deepti Sharma", "female", 383)], ["Deepti Sharma"]),
+])
+def test_other_players_come_from_the_chosen_side(others, offered):
+    players = [{"player_id": "%08x" % i, "name": n, "full_name": n, "gender": g,
+                "main_team": "India", "matches": c, "match": WORD, "years": "2008–2026"}
+               for i, (n, g, c) in enumerate([("Rohit Sharma", "male", 792)] + others)]
+    api = ApiClient(http=httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(
+        200, json={"meta": {"build_id": 1}, "data": {"players": players, "teams": []}})),
+        base_url="http://api"))
+    r = call(api, "resolve_player", name="Sharma")
+    assert r.data["player"]["name"] == "Rohit Sharma"
+    assert [a["name"] for a in r.data["alternatives"]] == offered
+
+
 def test_every_listed_legend_is_found_by_full_name_and_by_surname_only_where_marked():
     from cricstat_tools.legends import LEGENDS, legend_for
     assert len(LEGENDS) == 46
