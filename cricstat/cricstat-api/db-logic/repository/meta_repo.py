@@ -60,6 +60,24 @@ def competitions(db: ServingDB, featured: Optional[bool]) -> List[dict]:
         " ORDER BY c.is_featured DESC, matches DESC" % where)
 
 
+# One search result: the player's facts beside a `hits` CTE of (player_key, rank).
+_CANDIDATES = (
+    " SELECT p.player_id, p.name, p.unique_name, h.rank, c.gender, c.matches,"
+    "  c.first_date, c.last_date, b.full_name AS wd_name, b.photo_file,"
+    "  (SELECT GROUP_CONCAT(v.name, '|') FROM player_names v WHERE v.player_key = p.player_key"
+    "   AND v.source = 'register_variant') AS variants,"
+    "  (SELECT t.name FROM player_teams pt JOIN teams t USING (team_key)"
+    "   WHERE pt.player_key = p.player_key ORDER BY t.team_type = 'club', pt.matches DESC"
+    "   LIMIT 1) AS main_team"
+    " FROM hits h JOIN players p USING (player_key)"
+    " LEFT JOIN player_bio b USING (player_key)"
+    " JOIN (SELECT player_key, gender, SUM(matches) AS matches, MIN(first_date) AS first_date,"
+    "   MAX(last_date) AS last_date FROM player_career"
+    "   WHERE scope IN (SELECT DISTINCT format_key FROM format_map)"
+    "   GROUP BY player_key, gender) c USING (player_key)"
+    " WHERE (:gender IS NULL OR c.gender = :gender)")
+
+
 def search_players(db: ServingDB, q: str, gender: Optional[str], limit: int) -> List[dict]:
     """Candidates whose name or a variant matches. rank: 0 exact name (two or more words), 1 name
     starts with q, 2 a word starts with q (a one-word query that equals a surname or a one-word
@@ -73,24 +91,32 @@ def search_players(db: ServingDB, q: str, gender: Optional[str], limit: int) -> 
         "   WHEN n.name = :q COLLATE NOCASE THEN 2"
         "   WHEN n.name LIKE :prefix THEN 1 WHEN n.name LIKE :word THEN 2 ELSE 3 END) AS rank"
         "  FROM player_names n WHERE n.name LIKE :contains GROUP BY n.player_key)"
-        " SELECT p.player_id, p.name, p.unique_name, h.rank, c.gender, c.matches,"
-        "  c.first_date, c.last_date, b.full_name AS wd_name, b.photo_file,"
-        "  (SELECT GROUP_CONCAT(v.name, '|') FROM player_names v WHERE v.player_key = p.player_key"
-        "   AND v.source = 'register_variant') AS variants,"
-        "  (SELECT t.name FROM player_teams pt JOIN teams t USING (team_key)"
-        "   WHERE pt.player_key = p.player_key ORDER BY t.team_type = 'club', pt.matches DESC"
-        "   LIMIT 1) AS main_team"
-        " FROM hits h JOIN players p USING (player_key)"
-        " LEFT JOIN player_bio b USING (player_key)"
-        " JOIN (SELECT player_key, gender, SUM(matches) AS matches, MIN(first_date) AS first_date,"
-        "   MAX(last_date) AS last_date FROM player_career"
-        "   WHERE scope IN (SELECT DISTINCT format_key FROM format_map)"
-        "   GROUP BY player_key, gender) c USING (player_key)"
-        " WHERE (:gender IS NULL OR c.gender = :gender)"
+        + _CANDIDATES +
         " ORDER BY CASE h.rank WHEN 2 THEN 1 ELSE h.rank END, c.matches DESC, p.name"
         " LIMIT :limit",
         {"q": q, "prefix": q + "%", "word": "% " + q + "%", "contains": "%" + q + "%",
          "gender": gender, "limit": limit})
+
+
+def search_name_list(db: ServingDB) -> List[dict]:
+    """Every name a player is known by, for the typo-tolerant search."""
+    return db.all("SELECT player_key, name FROM player_names"
+                  " UNION SELECT player_key, full_name FROM player_bio WHERE full_name IS NOT NULL")
+
+
+def career_matches(db: ServingDB) -> List[dict]:
+    return db.all("SELECT player_key, SUM(matches) AS matches FROM player_career"
+                  " WHERE scope IN (SELECT DISTINCT format_key FROM format_map)"
+                  " GROUP BY player_key")
+
+
+def players_by_keys(db: ServingDB, keys: List[int], gender: Optional[str]) -> List[dict]:
+    """The same facts as search_players for players already chosen, in the order given."""
+    if not keys:
+        return []
+    values = ", ".join("(%d, %d)" % (int(k), i) for i, k in enumerate(keys))
+    return db.all("WITH hits(player_key, rank) AS (VALUES " + values + ")"
+                  + _CANDIDATES + " ORDER BY h.rank, c.gender", {"gender": gender})
 
 
 def search_competitions(db: ServingDB, q: str, limit: int) -> List[dict]:

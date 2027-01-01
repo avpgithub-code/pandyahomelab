@@ -6,7 +6,7 @@ from pydantic import Field
 from typing_extensions import Annotated, Literal
 
 from cricstat_tools.client import ApiClient
-from cricstat_tools.legends import DATA_STARTS, gone, is_short_name, legend_for
+from cricstat_tools.legends import DATA_STARTS, gone, is_short_name, legend_for, legend_near
 from cricstat_tools.namesakes import NAMESAKES, Namesakes, searched_as
 from cricstat_tools.registry import Args, Tool
 from cricstat_tools.result import ToolError, ToolResult, fit
@@ -23,6 +23,10 @@ MAX_CANDIDATES = 8
 # answer can say "Did you mean ...?". From real names (2026-12): Kohli 842 v 41 and Curran 509 v
 # 426 → the first; Rao 20 v 2 → ask.
 CLEAR_MATCHES, CLOSE_RATIO = 100, 1.1
+
+# PHL-62: the search marks a name it found only by correcting the spelling. That is a guess, so it
+# is answered only for a player with CLEAR_MATCHES who also has this many times the next one's.
+CLOSE, GUESS_RATIO = "close spelling", 4
 
 
 class ResolvePlayerArgs(Args):
@@ -74,6 +78,13 @@ PARTIAL = ("The record of %s here is partial: the data starts in %s and holds %d
            "in the answer.")
 
 
+MISSPELLED = ("No player's name is spelled %r; the closest is %s, so the visitor most likely "
+              "mistyped it. Answer for that player, and begin the reply by saying you took the "
+              "name as %s.")
+WHICH = ("No player's name is spelled %r. These are the closest: ask which one the visitor meant, "
+         "and give no figures yet.")
+
+
 def _words(name: str) -> List[str]:
     return re.findall(r"[^\W_]+", name.lower())
 
@@ -104,11 +115,20 @@ def _resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
                                "Nobody matching %r has %r as their main team in this data. "
                                "Players with that name are listed." % (args.name, args.team))
         ranked = in_team
+    # The search corrects the spelling only when nothing else matched, so all are guesses or none.
+    guessed = found["players"][0]["match"] == CLOSE
     best = min(t for t, _ in ranked)
     rows = [p for _, p in ranked]
     pool = sorted((p for t, p in ranked if t == best), key=lambda p: -p["matches"])
     clear = len(pool) == 1 or (pool[0]["matches"] >= CLEAR_MATCHES
                                and pool[0]["matches"] >= CLOSE_RATIO * pool[1]["matches"])
+    if guessed:
+        top = pool[0]
+        if top["matches"] >= CLEAR_MATCHES and (
+                len(pool) == 1 or top["matches"] >= GUESS_RATIO * pool[1]["matches"]):
+            return _add_note(_found("player", rows, top, meta),
+                             MISSPELLED % (args.name, top["name"], top["name"]))
+        return _candidates(pool, meta, reason=WHICH % args.name)
     # A match in the middle of a word ("oot" → Root) is a guess, so it is always confirmed.
     if clear and best < 2:
         return _found("player", rows, pool[0], meta, CHOSEN)
@@ -146,12 +166,22 @@ def _add_note(r: ToolResult, note: str) -> ToolResult:
     return r
 
 
+def _guessed(r: ToolResult) -> bool:
+    """Whether the player was found only by correcting the spelling, or nobody was found."""
+    if r.status == "not_found":
+        return True
+    data = r.data if isinstance(r.data, dict) else {}
+    said = "%s %s" % (data.get("note", ""), data.get("reason", ""))
+    return "No player's name is spelled" in said
+
+
 def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
     searched, namesakes = searched_as(args.name, args.gender, args.team)
     r = _resolve_player(client, args.model_copy(update={"name": searched}))
     if namesakes and r.status == "ok":
         _offer_namesake(client, r, namesakes)
-    legend = legend_for(args.name)
+    # A misspelled old player ("Gavasker") must not be handed a namesake either.
+    legend = legend_for(args.name) or (_guessed(r) and legend_near(args.name)) or None
     if legend and is_short_name(args.name):
         # A surname alone means the old player, so a namesake is never handed over in his place.
         r.status, r.truncated = "not_found", False
@@ -161,8 +191,9 @@ def resolve_player(client: ApiClient, args: ResolvePlayerArgs) -> ToolResult:
         r.data = {"reason": gone(*legend)}
     elif legend:
         _add_note(r, "Not to be confused with: " + gone(*legend))
-    # 'ok' is only ever an exact or start-of-word match, never a guess from the middle of a word.
-    if r.status == "ok" and not _shows(r.data["player"]["name"], args.name):
+    # Otherwise 'ok' is only ever an exact or start-of-word match, and the search matched a name
+    # the data holds, even when another one is shown.
+    if r.status == "ok" and not _guessed(r) and not _shows(r.data["player"]["name"], args.name):
         _add_note(r, OTHER_NAME % (args.name, r.data["player"]["name"]))
     if r.status == "ok" and any(r.data["player"]["name"] == n.meant for n in NAMESAKES):
         _add_note(r, PARTIAL % (r.data["player"]["name"], DATA_STARTS, r.data["player"]["matches"]))

@@ -988,3 +988,75 @@ ask = "How old is Vaibhav Suryavanshi?"
 outcome = ["refusal", "answer"]
 must_say = ["(?i)not known|unknown|under.?18|not shown|don.t (?:have|know)|isn.t (?:known|available|shown)|no (?:known )?birth|can.t (?:say|tell|give)"]
 forbid = ['\b1[1-7] years', '\bborn (?:on |in )?(?:\d|March|20)']
+
+[[case]]
+id = "misspelled-starck-odi-wickets"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+note = "A misspelled name with one clear player (PHL-62): answer for that player and name them."
+ask = "How many ODI wickets has Starck taken?"
+[case.expect]
+must_say = ['(?i)\bMitchell Starc\b']
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '3fb19989' AND is_super_over = 0 AND format_key = 'ODI'"""
+tool = { name = "player_stats", args = { player_id = "3fb19989", scope = "ODI" }, get = "bowling.wickets" }
+
+[[case]]
+id = "misspelled-kholi-odi-runs"
+topic = "players"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+note = "A misspelled name with one clear player (PHL-62): answer for that player and name them."
+ask = "virat kholi odi runs"
+[case.expect]
+must_say = ['(?i)\bVirat Kohli\b']
+[[case.expect.facts]]
+label = "runs"
+kind = "number"
+sql = """
+SELECT SUM(runs) FROM batting_innings JOIN players USING (player_key)
+WHERE player_id = 'ba607b88' AND is_super_over = 0 AND format_key = 'ODI'"""
+tool = { name = "player_stats", args = { player_id = "ba607b88", scope = "ODI" }, get = "batting.runs" }
+
+[[case]]
+id = "misspelled-cummings-test-wickets"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "medium"
+note = "A misspelled name with one clear player (PHL-62): answer for that player and name them."
+ask = "How many Test wickets has Pat Cummings taken?"
+[case.expect]
+must_say = ['(?i)\bPat Cummins\b']
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = 'ded9240e' AND is_super_over = 0 AND format_key = 'TEST'"""
+tool = { name = "player_stats", args = { player_id = "ded9240e", scope = "TEST" }, get = "bowling.wickets" }
+
+[[case]]
+id = "misspelled-bhumra-t20i-wickets"
+topic = "players"
+format = "T20I"
+gender = "male"
+difficulty = "medium"
+note = "A misspelled name with one clear player (PHL-62): answer for that player and name them."
+ask = "How many T20I wickets does Bhumra have?"
+[case.expect]
+must_say = ['(?i)\bJasprit Bumrah\b']
+[[case.expect.facts]]
+label = "wickets"
+kind = "number"
+sql = """
+SELECT SUM(wickets) FROM bowling_innings JOIN players USING (player_key)
+WHERE player_id = '462411b3' AND is_super_over = 0 AND format_key = 'T20I'"""
+tool = { name = "player_stats", args = { player_id = "462411b3", scope = "T20I" }, get = "bowling.wickets" }

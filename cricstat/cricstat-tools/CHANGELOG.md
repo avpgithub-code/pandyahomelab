@@ -1,6 +1,8 @@
 # Changelog — cricstat-tools
 
 ## 0.1.0 (unreleased)
+- A misspelled player name is answered when one well-known player clearly matches, saying who was assumed, and
+  asked about otherwise (PHL-62).
 - `leaderboard`: the minimums are described as for the visitor to set, not the model (PHL-69).
 - `team_record` head-to-head takes `date_from` and `date_to` (PHL-67).
 - `leaderboard` can rank run chases or first innings only, with `innings` (PHL-68).
