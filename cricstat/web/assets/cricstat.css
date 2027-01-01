@@ -238,7 +238,7 @@ label { font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; colo
 ul.plain { margin: 0; padding-left: 1.2em; color: var(--soft); } ul.plain li { margin: .35rem 0; }
 
 /* footer (like the homepage) */
-.site-foot { border-top: 1px solid var(--border); text-align: center; padding: 2rem 1rem; font-size: .8rem; color: var(--muted); margin-top: 2rem; }
+.site-foot { border-top: 1px solid var(--border); text-align: center; padding: 2rem 1rem; font-size: .8rem; color: var(--dim); margin-top: 2rem; }
 .site-foot p { margin: .3rem 0; } .site-foot a { color: var(--blue); }
 
 /* results carousel: arrows centred on the strip's edges */
@@ -808,6 +808,9 @@ a.about-trigger[aria-current="page"] { background: rgba(255,153,51,.22); border-
 .card.ask-box { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .6rem;
   background: linear-gradient(180deg, #0c1512, #0a110f); border: 3px solid #2a3330; }
 .card.ask-box[hidden], .ask-box [hidden] { display: none; }
+/* Outlined, so that "Ask" stays the one solid button on the page (PHL-72). */
+.ask-box .btn.pri { background: transparent; color: var(--saffron); border-width: 1.5px; box-shadow: none; }
+.ask-box .btn.pri:hover { background: rgba(255,153,51,.12); border-color: var(--saffron); box-shadow: none; }
 .ask-box .sb-head { align-self: stretch; margin: 0; font-size: .75rem; }
 .ask-box .wc-seal { width: 96px; height: 96px; }
 .ask-num { display: flex; gap: 3px; font: 700 2.1rem var(--mono); color: #ffc46b; }
