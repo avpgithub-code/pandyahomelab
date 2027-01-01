@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Changed
+- Answers who has the most runs, wickets, sixes or stumpings, and the highest score, in ODI and T20 World Cups,
+  men's or women's (PHL-71).
 - Answers how old a player is, and who is oldest or youngest among those still playing, saying what that means
   and that only known birth dates are covered (PHL-63).
 - A ranking uses the site's own minimum unless the visitor names one, so the same question gets the same

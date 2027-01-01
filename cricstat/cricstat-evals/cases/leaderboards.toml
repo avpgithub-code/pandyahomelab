@@ -831,3 +831,112 @@ WITH g AS (
 SELECT g.runs * 6.0 / g.balls FROM g
 WHERE g.balls >= 300 ORDER BY g.runs * 6.0 / g.balls LIMIT 1"""
 tool = { name = "leaderboard", args = { kind = "bowling", metric = "economy", scope = "T20I", gender = "male", phase = "death", limit = 1, min_balls = 300 }, get = "players.0.economy" }
+
+# World Cup rankings (PHL-71)
+[[case]]
+id = "wc-odi-runs-men"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who has scored the most runs in men's ODI World Cups since 2003?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN matches m USING (match_key) JOIN competitions k ON k.competition_key = m.competition_key
+JOIN players p ON p.player_key = i.player_key LEFT JOIN player_bio b ON b.player_key = i.player_key
+WHERE m.format_key = 'ODI' AND m.gender = 'male' AND k.competition_slug IN ('icc-world-cup', 'icc-cricket-world-cup', 'world-cup') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "ODI", gender = "male", world_cup = true, limit = 1 }, get = "players[].name" }
+
+[[case]]
+id = "wc-odi-wickets-men"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who has taken the most wickets in men's ODI World Cups since 2003?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM bowling_innings i
+JOIN matches m USING (match_key) JOIN competitions k ON k.competition_key = m.competition_key
+JOIN players p ON p.player_key = i.player_key LEFT JOIN player_bio b ON b.player_key = i.player_key
+WHERE m.format_key = 'ODI' AND m.gender = 'male' AND k.competition_slug IN ('icc-world-cup', 'icc-cricket-world-cup', 'world-cup') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.wickets) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "bowling", metric = "wickets", scope = "ODI", gender = "male", world_cup = true, limit = 1 }, get = "players[].name" }
+
+[[case]]
+id = "wc-odi-sixes-men"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who has hit the most sixes in men's ODI World Cups since 2003?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN matches m USING (match_key) JOIN competitions k ON k.competition_key = m.competition_key
+JOIN players p ON p.player_key = i.player_key LEFT JOIN player_bio b ON b.player_key = i.player_key
+WHERE m.format_key = 'ODI' AND m.gender = 'male' AND k.competition_slug IN ('icc-world-cup', 'icc-cricket-world-cup', 'world-cup') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.sixes) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "sixes", scope = "ODI", gender = "male", world_cup = true, limit = 1 }, get = "players[].name" }
+
+[[case]]
+id = "wc-odi-highest-score-men"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "What is the highest individual score in men's ODI World Cups since 2003?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN matches m USING (match_key) JOIN competitions k ON k.competition_key = m.competition_key
+JOIN players p ON p.player_key = i.player_key LEFT JOIN player_bio b ON b.player_key = i.player_key
+WHERE m.format_key = 'ODI' AND m.gender = 'male' AND k.competition_slug IN ('icc-world-cup', 'icc-cricket-world-cup', 'world-cup') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY MAX(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "best", scope = "ODI", gender = "male", world_cup = true, limit = 1 }, get = "players[].name" }
+
+[[case]]
+id = "wc-odi-stumpings-men"
+topic = "leaderboards"
+format = "ODI"
+gender = "male"
+difficulty = "medium"
+ask = "Who has the most stumpings in men's ODI World Cups since 2003?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM fielding_events i
+JOIN matches m USING (match_key) JOIN competitions k ON k.competition_key = m.competition_key
+JOIN players p ON p.player_key = i.player_key LEFT JOIN player_bio b ON b.player_key = i.player_key
+WHERE m.format_key = 'ODI' AND m.gender = 'male' AND k.competition_slug IN ('icc-world-cup', 'icc-cricket-world-cup', 'world-cup')
+GROUP BY i.player_key ORDER BY SUM(i.stumpings) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "fielding", metric = "stumpings", scope = "ODI", gender = "male", world_cup = true, limit = 1 }, get = "players[].name" }
+
+[[case]]
+id = "wc-t20-runs-women"
+topic = "leaderboards"
+format = "T20I"
+gender = "female"
+difficulty = "medium"
+ask = "Who has scored the most runs in women's T20 World Cups?"
+[[case.expect.facts]]
+label = "player"
+kind = "name"
+sql = """
+SELECT p.name, b.full_name FROM batting_innings i
+JOIN matches m USING (match_key) JOIN competitions k ON k.competition_key = m.competition_key
+JOIN players p ON p.player_key = i.player_key LEFT JOIN player_bio b ON b.player_key = i.player_key
+WHERE m.format_key = 'T20I' AND m.gender = 'female' AND k.competition_slug IN ('icc-women-s-world-twenty20', 'women-s-world-t20', 'icc-women-s-t20-world-cup') AND i.is_super_over = 0
+GROUP BY i.player_key ORDER BY SUM(i.runs) DESC LIMIT 1"""
+tool = { name = "leaderboard", args = { kind = "batting", metric = "runs", scope = "T20I", gender = "female", world_cup = true, limit = 1 }, get = "players[].name" }

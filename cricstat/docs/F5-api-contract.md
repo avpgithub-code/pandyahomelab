@@ -134,8 +134,10 @@ Built in full in PHL-22. Filters: `metric`, `scope`, `gender`, `from`, `to`, `ph
 
 | Endpoint | Returns |
 |---|---|
-| `GET /v1/leaderboards/batting?metric=runs\|average\|strike_rate\|hundreds\|sixes&…filters` | Ranked players, values, qualification used |
+| `GET /v1/leaderboards/batting?metric=runs\|average\|strike_rate\|hundreds\|sixes\|best&…filters` | Ranked players, values, qualification used |
 | `GET /v1/leaderboards/bowling?metric=wickets\|economy\|average\|strike_rate\|dots&…filters` | Same, for bowlers |
+| `GET /v1/leaderboards/fielding?metric=stumpings&…filters` | Same, for stumpings; no phase, innings or minimums |
+| `…&tournament=world-cup` (any leaderboard) | World Cup matches only; needs scope ODI or T20I and a gender |
 
 Example: "best death-overs economy in IPL since 2020, min 30 overs" becomes
 `/v1/leaderboards/bowling?metric=economy&scope=ipl&from=2020&phase=death&min_balls=180&sort=asc`.
@@ -256,7 +258,7 @@ Updated 2026-12-15 (PHL-19). **API** says whether the endpoints behind a tool ex
 | `resolve_player(name, gender?, team?)` | `/v1/search?type=player` | Built | Ambiguous → candidates, which the agent asks about in a `clarify` reply |
 | `resolve_team(name, gender?)` | `/v1/search?type=team`, then `/v1/ratings` | Built | Same. The ratings are checked only when the search finds nothing: Afghanistan men have a forecast but no match data |
 | `player_stats(player_id, view, scope, opponent?)` | `/v1/players/{id}/career`, `/years`, `/phases`, `/splits` | Built | `view`: career, years, phases, opponents, venues or seasons. No date filter. `opponent` picks one row of the opponents view |
-| `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling` | Built | Give `meta.qualification` with the answer |
+| `leaderboard(kind, metric, filters)` | `/v1/leaderboards/batting\|bowling\|fielding` | Built | Give `meta.qualification` with the answer |
 | `team_record(team, view, scope, filters)` | `/v1/teams/{slug}/record`, `/head-to-head`, `/results` | Built | Dates work for `record` and `results`; opponent for `head-to-head` only |
 | `match_summary(match_id)` | `/v1/matches/{match_id}` | Built | Top 3 batters and bowlers per innings, not the full card. A tie can still have a `winner`: see `decided_by` |
 | `forecast(team?)` | `/v1/forecasts/wc-2027/latest`, `/history` | Built | No team → the leading teams' chances only |

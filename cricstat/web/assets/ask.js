@@ -181,17 +181,21 @@
   }
 
   /* World Cup records, men's ODI World Cups 2003 to 2023. Saved here: they don't move before 2 October 2027.
-     Once 2027 matches are in the data, refresh them. No "Ask about this": Ask can't limit a ranking
-     to World Cup matches. */
+     Once 2027 matches are in the data, refresh them. */
   const RECORDS = [
-    ["1,673", "runs", "Virat Kohli has the most runs, ahead of Kumar Sangakkara's 1,525."],
-    ["13", "stumpings", "Kumar Sangakkara has the most stumpings. MS Dhoni is next with 7."],
-    ["61", "wickets", "Mitchell Starc has the most wickets, ahead of Muttiah Muralitharan's 52."],
-    ["237", "highest score", "Martin Guptill's 237 is the highest score, ahead of Chris Gayle's 215."],
-    ["49", "sixes", "Rohit Sharma has hit the most sixes, two more than Chris Gayle."],
+    ["1,673", "runs", "Virat Kohli has the most runs, ahead of Kumar Sangakkara's 1,525.",
+      "Who has scored the most runs in men's ODI World Cups since 2003?"],
+    ["13", "stumpings", "Kumar Sangakkara has the most stumpings. MS Dhoni is next with 7.",
+      "Who has the most stumpings in men's ODI World Cups since 2003?"],
+    ["61", "wickets", "Mitchell Starc has the most wickets, ahead of Muttiah Muralitharan's 52.",
+      "Who has taken the most wickets in men's ODI World Cups since 2003?"],
+    ["237", "highest score", "Martin Guptill's 237 is the highest score, ahead of Chris Gayle's 215.",
+      "What is the highest individual score in men's ODI World Cups since 2003?"],
+    ["49", "sixes", "Rohit Sharma has hit the most sixes, two more than Chris Gayle.",
+      "Who has hit the most sixes in men's ODI World Cups since 2003?"],
   ];
   const record = pick(RECORDS);
-  fillBox("box-wc", { num: record[0], unit: record[1], text: record[2],
+  fillBox("box-wc", { num: record[0], unit: record[1], text: record[2], question: record[3],
     note: "Men's ODI World Cups, 2003 to 2023. Matches against Afghanistan are not counted." });
 
   /* Days to the first match, from the visitor's clock; gone after the final. */

@@ -194,11 +194,16 @@ MINIMUM = ("Set only when the visitor names this minimum; otherwise leave out, a
 
 
 class LeaderboardArgs(Args):
-    kind: Literal["batting", "bowling"]
+    kind: Literal["batting", "bowling", "fielding"]
     metric: Literal["runs", "wickets", "average", "strike_rate", "economy", "hundreds", "sixes",
-                    "dots"] = Field(
-        description="batting: runs, average, strike_rate, hundreds, sixes. bowling: wickets, "
-                    "economy, average, strike_rate, dots.")
+                    "dots", "best", "stumpings"] = Field(
+        description="batting: runs, average, strike_rate, hundreds, sixes, best (highest "
+                    "individual score). bowling: wickets, economy, average, strike_rate, dots. "
+                    "fielding: stumpings.")
+    world_cup: bool = Field(
+        False, description="True ranks World Cup matches only (qualifiers left out): the ODI or, "
+                           "with scope T20I, the T20 World Cup; men's unless gender is female. "
+                           "For one edition also give its year as date_from and date_to.")
     scope: Scope = Field("ODI", description=SCOPE)
     gender: Optional[Literal["male", "female"]] = Field(
         None, description="Leave out only if men and women should be ranked together.")
@@ -221,14 +226,29 @@ class LeaderboardArgs(Args):
 
 BOARD_KEYS = {
     "batting": ("matches", "innings", "runs", "balls_faced", "average", "strike_rate", "hundreds",
-                "sixes"),
+                "sixes", "best"),
     "bowling": ("matches", "innings", "wickets", "legal_balls", "average", "economy",
-                "strike_rate", "dots")}
+                "strike_rate", "dots"),
+    "fielding": ("stumpings",)}
+
+# The first edition each World Cup ranking counts.
+FIRST_WORLD_CUP = {("ODI", "male"): 2003, ("T20I", "male"): 2007,
+                   ("ODI", "female"): 2009, ("T20I", "female"): 2009}
+
+
+def _world_cup_note(scope: str, gender: str) -> str:
+    note = "World Cup matches only, from the %s World Cup on; qualifiers are not counted." % (
+        FIRST_WORLD_CUP[scope, gender])
+    if gender == "male":
+        note += " Matches against Afghanistan are not counted; say so in the reply."
+    return note
 
 
 def leaderboard(client: ApiClient, args: LeaderboardArgs) -> ToolResult:
+    gender = args.gender or ("male" if args.world_cup else None)
     rows, meta = client.get(
-        "/v1/leaderboards/" + args.kind, metric=args.metric, scope=args.scope, gender=args.gender,
+        "/v1/leaderboards/" + args.kind, metric=args.metric, scope=args.scope, gender=gender,
+        tournament="world-cup" if args.world_cup else None,
         phase=args.phase, innings=args.innings, min_innings=args.min_innings,
         min_balls=args.min_balls, min_wickets=args.min_wickets, sort=args.sort, limit=args.limit,
         **{"from": args.date_from, "to": args.date_to})
@@ -243,10 +263,13 @@ def leaderboard(client: ApiClient, args: LeaderboardArgs) -> ToolResult:
              "name": r["full_name"] or r["name"], "latest_team": r["team"]},
             **tidy(r, BOARD_KEYS[args.kind])))
     kept, short = fit(ranked, args.limit, 5500)
-    return _warn_if_all(ToolResult(status="ok", meta=meta, truncated=short, data={
-        "kind": args.kind, "metric": args.metric, "scope": args.scope,
-        "gender": args.gender or "any", "innings": args.innings or "all",
-        "qualification": meta["qualification"], "players": kept}), args.scope)
+    data = {"kind": args.kind, "metric": args.metric, "scope": args.scope,
+            "gender": gender or "any", "innings": args.innings or "all",
+            "qualification": meta["qualification"], "players": kept}
+    if args.world_cup:
+        data["note"] = _world_cup_note(args.scope, gender)
+    return _warn_if_all(ToolResult(status="ok", meta=meta, truncated=short, data=data),
+                        args.scope)
 
 
 # ── How a match ended ──
@@ -472,8 +495,9 @@ INNINGS_SPLIT = Tool(
 
 LEADERBOARD = Tool(
     "leaderboard",
-    "Players ranked by one batting or bowling measure, for 'who has the most' and 'who is the "
-    "best' questions, including in run chases or batting first (innings). "
+    "Players ranked by one batting, bowling or fielding (stumpings) measure, for 'who has the "
+    "most' and 'who is the best' questions, including in run chases or batting first (innings) "
+    "and in World Cups only (world_cup). It ranks players, never team totals. "
     "Always give the qualification with the answer: it is the minimum a player "
     "needed to be listed. latest_team is the team of the player's latest match, not necessarily "
     "the one they played for in this list.",

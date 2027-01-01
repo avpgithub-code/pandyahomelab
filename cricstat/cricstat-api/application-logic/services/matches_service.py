@@ -185,8 +185,17 @@ def _check_phase(db: ServingDB, metric: str, scope: Optional[str], phase: str) -
     if scope is None or scope in ("ALL", "LEAGUES") or db.scopes().family(scope) == "multi_day":
         raise Incompatible("phase needs a scope with one limited-overs format or league (e.g. "
                            "T20I, ODI, ipl); %s mixes or has no phases" % (scope or "no scope"))
-    if metric in ("hundreds", "sixes", "dots"):
+    if metric in ("hundreds", "sixes", "dots", "best", "stumpings"):
         raise Incompatible("%s are not recorded by phase" % metric)
+
+
+def _world_cups(tournament: str, scope: Optional[str], g: Optional[str]) -> Tuple[str, ...]:
+    """The competitions a tournament ranking counts: that format's and gender's World Cups."""
+    if tournament != "world-cup":
+        raise BadFilter("tournament is world-cup")
+    if (scope, g) not in WORLD_CUPS:
+        raise BadFilter("a World Cup ranking needs scope ODI or T20I and a gender")
+    return WORLD_CUPS[scope, g]
 
 
 def leaderboard(db: ServingDB, kind: str, metric: str, scope: Optional[str], g: Optional[str],
@@ -194,7 +203,8 @@ def leaderboard(db: ServingDB, kind: str, metric: str, scope: Optional[str], g: 
                 phase: Optional[str] = None, min_innings: Optional[int] = None,
                 min_balls: Optional[int] = None, min_wickets: Optional[int] = None,
                 sort: Optional[str] = None,
-                innings_of: Optional[str] = None) -> Tuple[List[dict], dict, dict]:
+                innings_of: Optional[str] = None,
+                tournament: Optional[str] = None) -> Tuple[List[dict], dict, dict]:
     """(rows, metric definitions, qualification): the qualification is what a player needed to be
     listed, whether the caller asked for it or the API applied its own minimum."""
     boards = matches_repo.BOARDS[kind]
@@ -205,10 +215,13 @@ def leaderboard(db: ServingDB, kind: str, metric: str, scope: Optional[str], g: 
     if innings_of not in (None, "first", "chase"):
         raise BadFilter("innings is first or chase")
     scope = db.scopes().check(scope) if scope else None
+    if kind == "fielding" and (phase or innings_of or min_innings or min_balls or min_wickets):
+        raise BadFilter("fielding leaderboards take no phase, innings or minimums")
     if phase:
         _check_phase(db, metric, scope, phase)
     minimums = _minimums(kind, metric, min_innings, min_balls, min_wickets)
     g = gender(g)
+    cups = _world_cups(tournament, scope, g) if tournament else None
     d_from, d_to = dates(date_from, date_to)
     limit, _ = page(limit if limit is not None else 10, 0)
     board = boards[metric]
@@ -216,13 +229,16 @@ def leaderboard(db: ServingDB, kind: str, metric: str, scope: Optional[str], g: 
     if kind == "bowling" and scope and db.scopes().family(scope) == "multi_day":
         floor = MULTI_DAY_MIN_BALLS
     rows = matches_repo.leaders(db, kind, metric, scope, g, d_from, d_to, phase, minimums, floor,
-                                sort or board.best_first, limit, innings_of)
+                                sort or board.best_first, limit, innings_of, cups)
     out = []
     for r in rows:
         row = {"player_id": r["player_id"], "name": r["name"], "team": r["team"],
-               "slug": player_slug(r["name"], r["player_id"]), "matches": r["matches"],
-               "innings": r["innings"]}
-        if kind == "batting":
+               "slug": player_slug(r["name"], r["player_id"])}
+        if kind != "fielding":
+            row.update(matches=r["matches"], innings=r["innings"])
+        if kind == "fielding":
+            row.update(stumpings=r["stumpings"])
+        elif kind == "batting":
             row.update(runs=r["runs"], best=r["best"], balls_faced=r["balls_faced"],
                        average=metrics.batting_average(r["runs"], r["outs"]),
                        strike_rate=metrics.strike_rate(r["runs"], r["balls_faced"]),
@@ -244,5 +260,5 @@ def leaderboard(db: ServingDB, kind: str, metric: str, scope: Optional[str], g: 
                      for k, v in applied.items()}
     qualification["default"] = bool(applied) and not minimums
     keys = (("average", "strike_rate") if kind == "batting"
-            else ("bowling_average", "economy", "bowling_strike_rate"))
+            else ("bowling_average", "economy", "bowling_strike_rate") if kind == "bowling" else ())
     return out, {k: metrics.DEFINITIONS[k] for k in keys}, qualification
