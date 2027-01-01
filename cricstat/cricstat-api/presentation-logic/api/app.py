@@ -319,13 +319,14 @@ def create_app(cfg: Optional[Config] = None) -> FastAPI:
                     min_balls: Optional[int] = Query(None, ge=1),
                     min_wickets: Optional[int] = Query(None, ge=1),
                     sort: Optional[str] = None, limit: Optional[int] = None,
-                    innings: Optional[str] = None):
-        if kind not in ("batting", "bowling"):
-            raise NotFound("leaderboards are batting or bowling")
-        metric = metric or ("runs" if kind == "batting" else "wickets")
+                    innings: Optional[str] = None, tournament: Optional[str] = None):
+        first = {"batting": "runs", "bowling": "wickets", "fielding": "stumpings"}
+        if kind not in first:
+            raise NotFound("leaderboards are batting, bowling or fielding")
+        metric = metric or first[kind]
         data, defs, qualification = matches_service.leaderboard(
             db, kind, metric, scope, gender, date_from, date_to, limit, phase, min_innings,
-            min_balls, min_wickets, sort, innings)
+            min_balls, min_wickets, sort, innings, tournament)
         return envelope(request, data, defs, extra_filters={"metric": metric},
                         extra_meta={"qualification": qualification})
 

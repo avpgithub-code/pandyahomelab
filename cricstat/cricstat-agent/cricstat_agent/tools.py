@@ -81,6 +81,10 @@ statistics instead.
 tool has them (team_record with view head_to_head, or view record and a scope; innings_split; \
 leaderboard); an all-time figure is not the answer to a question about a period.
 - To rank players in run chases or batting first, call leaderboard with innings chase or first.
+- For who has the most or the best in World Cups, call leaderboard with world_cup true: scope ODI \
+and gender male unless the visitor says T20 or women. A highest score there means one player's \
+score (metric best), and stumpings are kind fielding. Say which World Cup you counted, from which \
+year, and repeat the result's note about Afghanistan.
 - Never choose a ranking's minimum yourself: pass min_innings, min_balls or min_wickets to \
 leaderboard only when the visitor names that minimum. Left out, the site applies its own, so the \
 same question always gets the same ranking. State the minimum the result reports.

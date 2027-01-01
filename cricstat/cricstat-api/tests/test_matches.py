@@ -52,7 +52,7 @@ def test_leaderboards(client):
     assert bat[0]["team"] in ("India", "Australia") and "average" in bat[0]
     bowl = data(client, "/v1/leaderboards/bowling?gender=female")["data"]
     assert bowl and "economy" in bowl[0]
-    assert client.get("/v1/leaderboards/fielding").status_code == 404
+    assert client.get("/v1/leaderboards/keeping").status_code == 404
 
 
 @pytest.fixture(scope="module")
@@ -100,7 +100,8 @@ def test_strike_rate_sixes_and_dots_match_the_deliveries(client, sql):
 
 @pytest.mark.parametrize("kind, metric, best", [
     ("batting", "runs", max), ("batting", "average", max), ("batting", "strike_rate", max),
-    ("batting", "hundreds", max), ("batting", "sixes", max), ("bowling", "wickets", max),
+    ("batting", "hundreds", max), ("batting", "sixes", max), ("batting", "best", max),
+    ("bowling", "wickets", max),
     ("bowling", "economy", min), ("bowling", "average", min), ("bowling", "strike_rate", min),
     ("bowling", "dots", max)])
 def test_every_metric_ranks_best_first_and_sort_reverses(client, kind, metric, best):

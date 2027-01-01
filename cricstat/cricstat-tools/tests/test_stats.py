@@ -108,6 +108,21 @@ def test_leaderboard_in_chases(api, client):
     assert one["batting"]["runs"] == top["runs"]
 
 
+def test_world_cup_ranking(api, client):
+    r = TOOLS.call(api, "leaderboard", {"kind": "fielding", "metric": "stumpings",
+                                        "world_cup": True})
+    assert r.status == "not_found"                       # this data has no World Cup match
+
+
+@pytest.mark.parametrize("args, says", [
+    ({"kind": "batting", "metric": "runs", "scope": "TEST", "world_cup": True}, "ODI or T20I"),
+    ({"kind": "batting", "metric": "stumpings"}, "batting"),
+    ({"kind": "fielding", "metric": "stumpings", "innings": "chase"}, "no phase")])
+def test_world_cup_refusals(api, args, says):
+    r = TOOLS.call(api, "leaderboard", args)
+    assert r.status == "unsupported" and says in r.data["reason"]
+
+
 # ── team_record ──
 def test_team_record(api):
     rows = ok(api, "team_record", team="india-men").data["record"]
@@ -247,3 +262,14 @@ def test_age_when_no_birth_date_is_held(api):
     assert TOOLS.call(api, "age_list", {}).status == "not_found"
     assert TOOLS.call(api, "age_list", {"order": "youngest", "team": "india-men"}).status \
         == "not_found"
+
+
+def test_world_cup_says_what_it_counted(cups):
+    from cricstat_tools import ApiClient
+    api = ApiClient(http=cups)
+    d = ok(api, "leaderboard", kind="batting", metric="best", world_cup=True).data
+    assert d["gender"] == "male" and "2003" in d["note"] and "Afghanistan" in d["note"]
+    assert "best" in d["players"][0]
+    d = ok(api, "leaderboard", kind="batting", metric="runs", scope="T20I", gender="female",
+           world_cup=True).data
+    assert "2009" in d["note"] and "Afghanistan" not in d["note"]

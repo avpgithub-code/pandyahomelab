@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (2027-01-01, PHL-71)
+- `GET /v1/leaderboards/{kind}` takes `tournament=world-cup` (with scope ODI or T20I and a gender): only that
+  World Cup's matches, under every name it has had; qualifiers are left out.
+- Batting metric `best` (highest individual score), and a `fielding` leaderboard ranking `stumpings`.
+
 ### Added (2026-12-31, PHL-62)
 - `GET /v1/search`: when no player name contains what was typed, names a typo or two away are returned with
   `match: "close spelling"`.

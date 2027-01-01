@@ -113,6 +113,7 @@ BATTING = {
     "strike_rate": Board("runs * 100.0 / NULLIF(balls_faced, 0)", "desc", "balls_faced", 500),
     "hundreds": Board("hundreds", "desc"),
     "sixes": Board("sixes", "desc"),
+    "best": Board("best", "desc"),      # highest individual score
 }
 BOWLING = {
     "wickets": Board("wickets", "desc"),
@@ -121,7 +122,8 @@ BOWLING = {
     "strike_rate": Board("legal_balls * 1.0 / NULLIF(wickets, 0)", "asc", "legal_balls", 600),
     "dots": Board("dots", "desc"),
 }
-BOARDS = {"batting": BATTING, "bowling": BOWLING}
+FIELDING = {"stumpings": Board("stumpings", "desc")}
+BOARDS = {"batting": BATTING, "bowling": BOWLING, "fielding": FIELDING}
 
 # Totals per player, from the innings atoms or, for one phase, from phase_stats (which holds no
 # sixes, dots or scores, and never super overs).
@@ -142,14 +144,30 @@ _TOTALS = {
         "SUM(a.bowl_wkts) AS wickets, SUM(a.bowl_balls) AS legal_balls,"
         " SUM(a.bowl_runs) AS runs_conceded, NULL AS dots",
         "phase_stats a", "a.phase = ? AND (a.bowl_balls > 0 OR a.bowl_runs > 0)"),
+    # Only players with a stumping: the table has a row only where a player did something in the
+    # field, so it can't say how many matches or innings they played. Super overs aren't in it.
+    ("fielding", False): ("SUM(a.stumpings) AS stumpings", "fielding_events a", "a.stumpings > 0"),
 }
-_TIES = {"batting": "runs DESC, innings ASC", "bowling": "wickets DESC, runs_conceded ASC"}
+_TIES = {"batting": "runs DESC, innings ASC", "bowling": "wickets DESC, runs_conceded ASC",
+         "fielding": "matches ASC"}              # fewer matches with a stumping first
+# Where each kind's latest team is read from. In a tournament ranking it is the latest team in that
+# tournament, so a World Cup list names countries, not a later franchise.
+_LATEST = {
+    "batting": "batting_innings b JOIN teams t ON t.team_key = b.team_key"
+               " WHERE b.player_key = top.player_key%s ORDER BY b.start_date DESC",
+    "bowling": "bowling_innings b JOIN teams t ON t.team_key = b.team_key"
+               " WHERE b.player_key = top.player_key%s ORDER BY b.start_date DESC",
+    "fielding": "match_players b JOIN matches x USING (match_key)"
+                " JOIN teams t ON t.team_key = b.team_key"
+                " WHERE b.player_key = top.player_key%s ORDER BY x.start_date DESC",
+}
 
 
 def leaders(db: ServingDB, kind: str, metric: str, scope: Optional[str], gender: Optional[str],
             date_from: Optional[str], date_to: Optional[str], phase: Optional[str],
             minimums: Dict[str, int], floor: int, sort: str, limit: int,
-            innings_of: Optional[str] = None) -> List[dict]:
+            innings_of: Optional[str] = None,
+            competitions: Optional[Tuple[str, ...]] = None) -> List[dict]:
     """Players ranked by one metric. `minimums` maps a total (innings, balls_faced, legal_balls,
     wickets) to the least a player needs. Without any, a ratio gets `floor`, or a fifth of the
     busiest player's total where that is lower (one season, one phase), so short windows still
@@ -160,7 +178,16 @@ def leaders(db: ServingDB, kind: str, metric: str, scope: Optional[str], gender:
     board = BOARDS[kind][metric]
     totals, table, only = _TOTALS[kind, phase is not None]
     where, args = _match_filter(db, scope, gender, None, date_from, date_to)
-    args = list(args) + ([phase] if phase else [])
+    args = list(args)
+    team_only, team_args = "", []
+    if competitions:                                    # slugs, matched exactly
+        keys = ("(SELECT competition_key FROM competitions WHERE competition_slug IN (%s))"
+                % ", ".join("?" * len(competitions)))
+        where += " AND m.competition_key IN " + keys
+        args += competitions
+        team_only = " AND %s.competition_key IN %s" % ("x" if kind == "fielding" else "b", keys)
+        team_args = list(competitions)
+    args += [phase] if phase else []
     least_sql = "0"
     if board.volume and not minimums:
         least_sql = "MIN(%d, (MAX(%s) OVER () + 4) / 5)" % (floor, board.volume)
@@ -171,7 +198,6 @@ def leaders(db: ServingDB, kind: str, metric: str, scope: Optional[str], gender:
         keep.append("%s >= ?" % column)
         args.append(least)
     order = "value %s, %s, player_key" % ("ASC" if sort == "asc" else "DESC", _TIES[kind])
-    atoms = "batting_innings" if kind == "batting" else "bowling_innings"
     return db.all(
         "WITH g AS (SELECT a.player_key, COUNT(*) AS innings,"
         "  COUNT(DISTINCT a.match_key) AS matches, " + totals + " FROM " + table +
@@ -181,6 +207,6 @@ def leaders(db: ServingDB, kind: str, metric: str, scope: Optional[str], gender:
         " top AS (SELECT * FROM r WHERE " + " AND ".join(keep) + " ORDER BY " + order +
         "  LIMIT ?)"
         " SELECT top.*, p.player_id, p.name,"
-        "  (SELECT t.name FROM " + atoms + " b JOIN teams t ON t.team_key = b.team_key"
-        "   WHERE b.player_key = top.player_key ORDER BY b.start_date DESC LIMIT 1) AS team"
-        " FROM top JOIN players p USING (player_key) ORDER BY " + order, args + [limit])
+        "  (SELECT t.name FROM " + _LATEST[kind] % team_only + " LIMIT 1) AS team"
+        " FROM top JOIN players p USING (player_key) ORDER BY " + order,
+        args + [limit] + team_args)
