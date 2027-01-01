@@ -23,7 +23,7 @@
    "bullets": [
     { "label": "Elo + Monte Carlo", "text": "A rating for every team, updated after each match, then the tournament simulated thousands of times. The honest baseline; it ships first." },
     { "label": "Machine-learning challenger", "text": "Gradient boosting with squad features: who is actually playing, in form, at home or away." },
-    { "label": "Deep learning with transfer learning", "text": "About 2,600 men's ODIs are too few to learn from directly, but 11.6 million deliveries are plenty. A sequence model learns player strength ball by ball, and that learned knowledge is transferred to match and tournament forecasts. The same model gives live in-match win probability." }
+    { "label": "Deep learning with transfer learning", "text": "About 2,600 men's ODIs are too few to learn from directly, but more than 11 million deliveries are plenty. A sequence model learns player strength ball by ball, and that learned knowledge is transferred to match and tournament forecasts. The same model gives live in-match win probability." }
    ],
    "after": [
     "All three are backtested on the 2019 and 2023 World Cups. The best-calibrated one powers the live forecast: when it says 30%, it should be right about 30% of the time.",
@@ -57,7 +57,7 @@
    ],
    "diagram": {
     "type": "mermaid",
-    "code": "graph LR\n  CS[Cricsheet<br/>ball-by-ball, open data] --> PL[Pipeline<br/>daily refresh + checks]\n  PL --> DB[(Serving DB<br/>23k matches · 11.6M balls)]\n  DB --> API[Stats API<br/>read-only, every number]\n  API --> WEB[These pages<br/>no cookies]\n  API -.-> PRED[ODI WC 2027 predictor<br/>Elo · ML · DL]\n  API -.-> AGENT[AI analyst<br/>LLM + typed tools]\n  PRED -.-> WEB\n  AGENT -.-> WEB"
+    "code": "graph LR\n  CS[Cricsheet<br/>ball-by-ball, open data] --> PL[Pipeline<br/>daily refresh + checks]\n  PL --> DB[(Serving DB<br/>23k matches · 11M+ balls)]\n  DB --> API[Stats API<br/>read-only, every number]\n  API --> WEB[These pages<br/>no cookies]\n  API -.-> PRED[ODI WC 2027 predictor<br/>Elo · ML · DL]\n  API -.-> AGENT[AI analyst<br/>LLM + typed tools]\n  PRED -.-> WEB\n  AGENT -.-> WEB"
    },
    "facts": [
     { "label": "Data", "value": "2001 → today" },

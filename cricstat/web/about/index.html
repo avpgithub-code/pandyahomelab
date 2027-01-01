@@ -4,22 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How I built cricstat: cricket analytics & an ODI World Cup 2027 predictor | Archit Pandya</title>
-<meta name="description" content="Why and how Archit Pandya built cricstat: a cricket analytics project with an ODI World Cup 2027 predictor (Elo vs machine learning vs deep learning, backtested on 2019 and 2023), an AI analyst with published evals, and a daily data pipeline over 11.6 million deliveries.">
+<meta name="description" content="Why and how Archit Pandya built cricstat: a cricket analytics project with an ODI World Cup 2027 predictor (Elo vs machine learning vs deep learning, backtested on 2019 and 2023), an AI analyst with published evals, and a daily data pipeline over more than 11 million deliveries.">
 <meta name="theme-color" content="#0d0f14">
 <link rel="canonical" href="https://pandyahomelab.com/cricket/about/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="pandyaHomeLab">
 <meta property="og:title" content="How I built cricstat: cricket analytics & an ODI World Cup 2027 predictor | Archit Pandya">
-<meta property="og:description" content="Why and how Archit Pandya built cricstat: a cricket analytics project with an ODI World Cup 2027 predictor (Elo vs machine learning vs deep learning, backtested on 2019 and 2023), an AI analyst with published evals, and a daily data pipeline over 11.6 million deliveries.">
+<meta property="og:description" content="Why and how Archit Pandya built cricstat: a cricket analytics project with an ODI World Cup 2027 predictor (Elo vs machine learning vs deep learning, backtested on 2019 and 2023), an AI analyst with published evals, and a daily data pipeline over more than 11 million deliveries.">
 <meta property="og:url" content="https://pandyahomelab.com/cricket/about/">
 <meta property="og:image" content="https://pandyahomelab.com/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/cricket/assets/cricstat.css?v=132">
+<link rel="stylesheet" href="/cricket/assets/cricstat.css?v=133">
 <script type="application/ld+json">{
  "@context": "https://schema.org",
  "@type": "Article",
  "headline": "How I built cricstat",
- "description": "Why and how Archit Pandya built cricstat: a cricket analytics project with an ODI World Cup 2027 predictor (Elo vs machine learning vs deep learning, backtested on 2019 and 2023), an AI analyst with published evals, and a daily data pipeline over 11.6 million deliveries.",
+ "description": "Why and how Archit Pandya built cricstat: a cricket analytics project with an ODI World Cup 2027 predictor (Elo vs machine learning vs deep learning, backtested on 2019 and 2023), an AI analyst with published evals, and a daily data pipeline over more than 11 million deliveries.",
  "url": "https://pandyahomelab.com/cricket/about/",
  "mainEntityOfPage": "https://pandyahomelab.com/cricket/about/",
  "image": "https://pandyahomelab.com/og-image.png",
@@ -85,7 +85,7 @@
 <section class="about-section card" id="predictor">
 <h2><span class="icon" aria-hidden="true">🏆</span>The headline: ODI World Cup 2027 predictor</h2>
 <p>What are the chances of India lifting the 2027 ODI World Cup? Three models compete to answer it, and the comparison is published:</p>
-<ul class="about-bullets"><li><b>Elo + Monte Carlo</b> — A rating for every team, updated after each match, then the tournament simulated thousands of times. The honest baseline; it ships first.</li><li><b>Machine-learning challenger</b> — Gradient boosting with squad features: who is actually playing, in form, at home or away.</li><li><b>Deep learning with transfer learning</b> — About 2,600 men&#x27;s ODIs are too few to learn from directly, but 11.6 million deliveries are plenty. A sequence model learns player strength ball by ball, and that learned knowledge is transferred to match and tournament forecasts. The same model gives live in-match win probability.</li></ul>
+<ul class="about-bullets"><li><b>Elo + Monte Carlo</b> — A rating for every team, updated after each match, then the tournament simulated thousands of times. The honest baseline; it ships first.</li><li><b>Machine-learning challenger</b> — Gradient boosting with squad features: who is actually playing, in form, at home or away.</li><li><b>Deep learning with transfer learning</b> — About 2,600 men&#x27;s ODIs are too few to learn from directly, but more than 11 million deliveries are plenty. A sequence model learns player strength ball by ball, and that learned knowledge is transferred to match and tournament forecasts. The same model gives live in-match win probability.</li></ul>
 <p>All three are backtested on the 2019 and 2023 World Cups. The best-calibrated one powers the live forecast: when it says 30%, it should be right about 30% of the time.</p>
 <p>Title chances for every team are re-simulated after each new ODI and live through the tournament. Afghanistan men&#x27;s matches aren&#x27;t in the source data; the forecast will say how it handles that.</p>
 <div class="about-links"><a class="about-link" href="/cricket/predictor/">See the forecast →</a><a class="about-link" href="/cricket/methodology/">How it works →</a><a class="about-link" href="https://dev.to/architpandya/i-built-a-cricket-world-cup-2027-predictor-on-a-home-nas-and-backtested-it-honestly-38l0">Read the write-up on DEV →</a></div>
@@ -102,7 +102,7 @@
 <p>Open ball-by-ball data flows through a checked pipeline into one serving database. A small read-only API serves every number on these pages, and the models and the analyst plug into the same API.</p>
 <div class="about-diagram"><pre class="mermaid">graph LR
   CS[Cricsheet&lt;br/&gt;ball-by-ball, open data] --&gt; PL[Pipeline&lt;br/&gt;daily refresh + checks]
-  PL --&gt; DB[(Serving DB&lt;br/&gt;23k matches · 11.6M balls)]
+  PL --&gt; DB[(Serving DB&lt;br/&gt;23k matches · 11M+ balls)]
   DB --&gt; API[Stats API&lt;br/&gt;read-only, every number]
   API --&gt; WEB[These pages&lt;br/&gt;no cookies]
   API -.-&gt; PRED[ODI WC 2027 predictor&lt;br/&gt;Elo · ML · DL]
@@ -132,9 +132,9 @@
   <p>Not affiliated with or endorsed by Cricsheet, the ICC or any cricket board. Statistics are derived from the source data and may differ from official records.</p>
   <p><a href="/cricket/licences/">Data &amp; licenses</a> · <a href="/privacy/">Privacy</a> · <a href="/cricket/about/">How cricstat was built</a> · <a href="/">pandyaHomeLab</a> · Built by <a href="/">Archit Pandya</a></p>
 </footer>
-<script src="/cricket/assets/flags.js?v=132"></script>
-<script src="/cricket/assets/cricstat.js?v=132"></script>
-<script src="/cricket/assets/about.js?v=132"></script>
+<script src="/cricket/assets/flags.js?v=133"></script>
+<script src="/cricket/assets/cricstat.js?v=133"></script>
+<script src="/cricket/assets/about.js?v=133"></script>
 
 <script src="/feedback-widget.js"></script>
 </body>

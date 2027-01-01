@@ -57,7 +57,7 @@ def seal():
             '<circle cx="100" cy="100" r="86" fill="none" stroke="#F5B82E" stroke-opacity=".35" stroke-width="1"/>'
             '<circle cx="100" cy="100" r="58" fill="none" stroke="#F5B82E" stroke-opacity=".35" stroke-width="1"/>'
             '<text font-family="system-ui, sans-serif" font-weight="800" font-size="12.5" letter-spacing="2.2" fill="#F5B82E">'
-            '<textPath href="#sealTop" startOffset="50%" text-anchor="middle">ODI WORLD CUP · FORECAST</textPath></text>'
+            '<textPath href="#sealTop" startOffset="50%" text-anchor="middle" textLength="200" lengthAdjust="spacingAndGlyphs">ODI WORLD CUP · FORECAST</textPath></text>'
             '<text font-family="system-ui, sans-serif" font-weight="700" font-size="9.5" letter-spacing="1.6" fill="#cbd5e1">'
             '<textPath href="#sealBot" startOffset="50%" text-anchor="middle">SOUTH AFRICA · ZIMBABWE · NAMIBIA</textPath></text>'
             '<circle cx="31" cy="100" r="2.4" fill="#FF9933"/><circle cx="169" cy="100" r="2.4" fill="#FF9933"/>'

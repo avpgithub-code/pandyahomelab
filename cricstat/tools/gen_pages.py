@@ -21,7 +21,7 @@ else:
     WEB = os.path.join(CRICSTAT, "tools", "staging", "web")
     if not os.path.isdir(WEB):
         shutil.copytree(os.path.join(CRICSTAT, "web"), WEB)
-V = "132"
+V = "133"
 # P1.6 ships in two parts: False = the approved non-predictor pages only (nav "ODI WC 2027 soon", no predictor page,
 # no model numbers on the map, no predictor rows on the licences page). True at the full P1.6 deploy.
 PREDICTOR_LIVE = os.environ.get("CRICSTAT_PREDICTOR_LIVE", "1") == "1"   # live since the P1.6 launch; CRICSTAT_PREDICTOR_LIVE=0 builds the old partial set
@@ -144,7 +144,7 @@ HUB = '''<header class="hero">
       <div class="counter"><i class="c-icon saff" aria-hidden="true">🧢</i><b id="k-players" class="sb">—</b><span>Players</span><small class="c-note">Careers followed across Tests, ODIs, T20Is and leagues, the basis for player-strength ratings.</small></div>
       <div class="counter"><i class="c-icon blue" aria-hidden="true">🌍</i><b id="k-teams" class="sb">—</b><span>Teams</span><small class="c-note">National sides and franchises, all rated by the same model.</small></div>
     </div>
-    <p class="why-volume"><b>Why the volume matters:</b> about 2,600 men's ODIs are too few to teach a model who wins a match. 11.6 million deliveries are plenty, so the <a class="wc-hl" href="#about" data-about="predictor">ODI World Cup 2027 predictor</a> will learn team and player strength from every ball, then simulate the tournament thousands of times.</p>
+    <p class="why-volume"><b>Why the volume matters:</b> about 2,600 men's ODIs are too few to teach a model who wins a match. <span id="k-balls-text">more than 11 million</span> deliveries are plenty, so the <a class="wc-hl" href="#about" data-about="predictor">ODI World Cup 2027 predictor</a> will learn team and player strength from every ball, then simulate the tournament thousands of times.</p>
     <a class="wc-tease" href="#about" data-about="predictor">
       <span class="wc-q"><svg class="wc-icon" viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" focusable="false"><defs><linearGradient id="wcGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE38A"/><stop offset=".5" stop-color="#F5B82E"/><stop offset="1" stop-color="#B9800F"/></linearGradient></defs><path d="M33 22 C 36 14, 44 13, 47 6 C 50 11, 47 16, 52 19 C 46 21, 41 19, 37 25 Z" fill="#FF9933"/><path d="M33.6 23.6 C 37 17, 44.6 16.4, 48.2 10.6 C 50.6 14.6, 48.4 18.6, 53.4 21.6 C 47.4 23.4, 42.4 21.6, 38.4 27 Z" fill="#FFFFFF"/><path d="M34.4 25.4 C 38 20, 45 19.6, 49 15 C 51 18.4, 49.6 22, 54.6 24.4 C 48.6 26, 43.4 24.4, 39.6 29 Z" fill="#138808"/><path d="M18 20 H46 V24 C46 34, 40 41, 32 41 C24 41, 18 34, 18 24 Z" fill="url(#wcGold)"/><path d="M18 23 C11 23, 10 32, 19 34" fill="none" stroke="url(#wcGold)" stroke-width="3" stroke-linecap="round"/><path d="M46 23 C53 23, 54 32, 45 34" fill="none" stroke="url(#wcGold)" stroke-width="3" stroke-linecap="round"/><rect x="29.5" y="40" width="5" height="8" fill="url(#wcGold)"/><path d="M23 48 H41 L43 54 H21 Z" fill="url(#wcGold)"/><rect x="19" y="54" width="26" height="4" rx="1.5" fill="#8A5A0B"/><path d="M23 22 C23 30, 26 36, 30 38" fill="none" stroke="#FFF6CF" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg> What are the chances of India lifting the 2027 ODI World Cup?</span>
       <span class="wc-sub">Three models — Elo ratings (statistics), machine learning and deep learning — are about to compete to answer that <span aria-hidden="true">→</span></span>
@@ -562,8 +562,38 @@ ASK = '''<section class="section" aria-labelledby="ask-title"><div class="wrap a
       <p class="dim">There are limits on how many questions can be asked each day.</p>
     </div>
   </aside>
+  <!-- Filled by ask.js (PHL-70). Last in the source so narrow screens get it after the question box; CSS puts it
+       on the left on wide ones. -->
+  <aside class="ask-boxes" aria-label="World Cup and cricket facts">
+    <div class="card ask-box scoreboard" id="box-road" aria-label="Road to the 2027 World Cup" hidden>
+      <div class="sb-head"><span class="bulb"></span>Road to 2027<span class="bulb"></span></div>
+      @@ASKSEAL@@
+      <b class="sb ask-num"></b>
+      <p class="ask-unit"></p>
+      <p class="ask-fact"></p>
+      <button type="button" class="btn pri">Ask about this</button>
+      <p class="tiny muted ask-note"></p>
+    </div>
+    <div class="card ask-box scoreboard" id="box-wc" aria-label="World Cup records" hidden>
+      <div class="sb-head"><span class="bulb"></span>World Cup records<span class="bulb"></span></div>
+      <b class="sb ask-num"></b>
+      <p class="ask-unit"></p>
+      <p class="ask-fact"></p>
+      <button type="button" class="btn pri">Ask about this</button>
+      <p class="tiny muted ask-note"></p>
+    </div>
+    <div class="card ask-box scoreboard" id="box-dyk" aria-label="Did you know?" hidden>
+      <div class="sb-head"><span class="bulb"></span>Did you know?<span class="bulb"></span></div>
+      <b class="sb ask-num"></b>
+      <p class="ask-unit"></p>
+      <p class="ask-fact"></p>
+      <button type="button" class="btn pri">Ask about this</button>
+      <p class="tiny muted ask-note"></p>
+    </div>
+  </aside>
 </div></section>
 '''
+ASK = ASK.replace("@@ASKSEAL@@", wc_seal())
 page("ask/index.html", "/cricket/ask/", "Ask the Analyst — cricket questions answered from data | cricstat",
      "Ask about players, teams, venues and the 2027 ODI World Cup forecast in plain English. An AI model answers from cricstat's ball-by-ball data.",
      "ask", ASK, ["/cricket/assets/ask.js?v=" + V],
@@ -655,7 +685,7 @@ def about_page():
     title = "How I built cricstat: cricket analytics & an ODI World Cup 2027 predictor | Archit Pandya"
     desc = ("Why and how Archit Pandya built cricstat: a cricket analytics project with an ODI World Cup 2027 predictor "
             "(Elo vs machine learning vs deep learning, backtested on 2019 and 2023), an AI analyst with published "
-            "evals, and a daily data pipeline over 11.6 million deliveries.")
+            "evals, and a daily data pipeline over more than 11 million deliveries.")
     ld = {"@context": "https://schema.org", "@type": "Article", "headline": "How I built cricstat",
           "description": desc, "url": SITE + "/cricket/about/", "mainEntityOfPage": SITE + "/cricket/about/",
           "image": SITE + "/og-image.png", "datePublished": "2026-10-07", "dateModified": ABOUT_UPDATED,

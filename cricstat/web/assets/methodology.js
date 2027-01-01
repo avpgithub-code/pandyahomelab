@@ -202,7 +202,7 @@
       h("div", { class: "scroll" }, C.table(["Model", "Kind", "Status", "Test A log loss", "Test B log loss"],
         (d.comparison || []).map((m) => [m.model, m.kind, h("span", { class: "badge " + (m.status === "live" ? "live" : "fmt") }, m.status),
           f3(m.test_a_log_loss), f3(m.test_b_log_loss)]), { textCols: [0, 1, 2] })),
-      h("p", { class: "small dim" }, "Next: a gradient-boosting model that also sees squads (machine learning), then player strength learned from 11.6 million deliveries by a sequence model (deep learning). Each is backtested the same way and replaces the Elo model only if it does better."),
+      h("p", { class: "small dim" }, "Next: a gradient-boosting model that also sees squads (machine learning), then player strength learned from more than 11 million deliveries by a sequence model (deep learning). Each is backtested the same way and replaces the Elo model only if it does better."),
       h("div", { class: "grid", style: "margin-top:.6rem" }, [
         h("div", { class: "card" }, [h("h3", {}, "The bar a model must clear"),
           h("ul", { class: "m-gates" }, [
