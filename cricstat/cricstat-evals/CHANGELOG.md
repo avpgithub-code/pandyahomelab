@@ -1,6 +1,8 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- The Rashid Khan for Afghanistan question passes when the reply declines or gives other figures, as long as it
+  says Afghanistan's matches are not in the data (PHL-36).
 - Six questions on misspelled player names (PHL-62).
 - The oldest-player question is now answered, not declined; questions on ages added (PHL-63).
 - Two questions on a ranking's minimum: none named, and 300 balls (PHL-69).
