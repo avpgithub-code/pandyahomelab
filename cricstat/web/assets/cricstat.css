@@ -813,7 +813,10 @@ a.about-trigger[aria-current="page"] { background: rgba(255,153,51,.22); border-
 .ask-box .btn.pri:hover { background: rgba(255,153,51,.12); border-color: var(--saffron); box-shadow: none; }
 .ask-box .sb-head { align-self: stretch; margin: 0; font-size: .75rem; }
 .ask-box .wc-seal { width: 96px; height: 96px; }
-.ask-num { display: flex; gap: 3px; font: 700 2.1rem var(--mono); color: #ffc46b; }
+.ask-num { display: flex; gap: 3px; font: 700 1.785rem var(--mono); color: #ffc46b; }
+/* The two side columns read alike (PHL-73). */
+.ask-side .card h2 { font-family: var(--mono); font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; }
+.ask-side .card p, .ask-box .ask-fact { font-size: .9rem; line-height: 1.6; color: var(--soft); }
 .ask-unit { font: 700 .72rem var(--mono); letter-spacing: .2em; text-transform: uppercase; }
 
 /* Ask the Analyst: cricket flavor (PHL-66). The title stands on a pitch seen from the side, bowler at one end and
