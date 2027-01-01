@@ -164,3 +164,12 @@ def test_innings_split_wickets_by_position(client):
 def test_innings_split_refuses_what_it_cannot_do(client, query):
     r = client.get("/v1/players/%s/innings-split?%s" % (KOHLI, query))
     assert r.status_code in (400, 404, 422), r.text
+
+
+def test_search_falls_back_to_a_close_spelling(client):
+    players = data(client, "/v1/search?type=player&q=Kholi")["players"]
+    assert [(p["name"], p["match"]) for p in players] == [("V Kohli", "close spelling")]
+    assert data(client, "/v1/search?type=player&q=Kohli")["players"][0]["match"] != "close spelling"
+    assert data(client, "/v1/search?type=player&q=Zzyzx")["players"] == []
+    # spelled right but only the other gender has him: not turned into a guess
+    assert data(client, "/v1/search?type=player&q=Kohli&gender=female")["players"] == []

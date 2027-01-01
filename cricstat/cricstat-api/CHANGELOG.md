@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added (2026-12-31, PHL-62)
+- `GET /v1/search`: when no player name contains what was typed, names a typo or two away are returned with
+  `match: "close spelling"`.
+
 ### Added (2026-12-31, PHL-67, PHL-68)
 - Ages: `GET /v1/ages` lists the oldest or youngest players with an international in the last 12 months; the
   profile gives `bio.age`. A birth date that can't be right beside the player's matches is read as unknown (PHL-63).

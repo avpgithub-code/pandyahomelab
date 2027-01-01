@@ -1,6 +1,7 @@
 # Changelog — cricstat-evals
 
 ## 0.1.0 (unreleased)
+- Six questions on misspelled player names (PHL-62).
 - The oldest-player question is now answered, not declined; questions on ages added (PHL-63).
 - Two questions on a ranking's minimum: none named, and 300 balls (PHL-69).
 - Two questions: a head-to-head record since 2015 (PHL-67) and the most runs in chases (PHL-68).

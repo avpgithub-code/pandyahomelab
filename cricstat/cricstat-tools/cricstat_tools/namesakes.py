@@ -16,7 +16,9 @@ class Namesakes(NamedTuple):
     other_gender: str           # surname alone + this gender means the other
 
 
-NAMESAKES = [Namesakes(("atapattu", "athapaththu"), "Sri Lanka", "Marvan Atapattu",
+# The last two are common misspellings (PHL-62).
+SPELLINGS = ("atapattu", "athapaththu", "atapatu", "athapathu")
+NAMESAKES = [Namesakes(SPELLINGS, "Sri Lanka", "Marvan Atapattu",
                        "Chamari Atapattu", "Chamari Athapaththu", "female")]
 
 

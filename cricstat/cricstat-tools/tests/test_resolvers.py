@@ -29,8 +29,14 @@ def test_player_ambiguous(api):
 
 
 def test_player_not_found(api):
-    r = call(api, "resolve_player", name="Kholi")
-    assert r.status == "not_found" and "Kholi" in r.data["reason"] and r.meta
+    r = call(api, "resolve_player", name="Zzyzx")
+    assert r.status == "not_found" and "Zzyzx" in r.data["reason"] and r.meta
+
+
+def test_a_misspelled_name_of_a_little_known_player_is_asked_about(api):
+    r = call(api, "resolve_player", name="Kholi")           # a handful of matches in the fixture
+    assert r.status == "ambiguous" and "No player's name is spelled" in r.data["reason"]
+    assert [p["name"] for p in r.data["candidates"]] == ["V Kohli"]
 
 
 def test_gender_reaches_the_api(api):
@@ -285,3 +291,52 @@ def test_the_surname_with_another_team_is_that_teams_player():
     r = call(atapattus(), "resolve_player", name="Athapaththu", team="Romania")
     assert r.status == "ok" and r.data["player"]["player_id"] == ROMANIAN[0]
     assert r.data["alternatives"] == []
+
+
+# ── Misspelled names (PHL-62), with names and figures from the real data ──
+CLOSE = "close spelling"
+
+
+def test_a_clear_misspelling_is_answered_and_says_who_was_assumed():
+    api = search([("Jasprit Bumrah", "India", 407, CLOSE), ("Sachin Bhudia", "Uganda", 77, CLOSE)])
+    r = call(api, "resolve_player", name="Bhumra")
+    assert r.status == "ok" and r.data["player"]["name"] == "Jasprit Bumrah"
+    assert "took the name as Jasprit Bumrah" in r.data["note"]
+    assert "same person" not in r.data["note"]
+
+
+@pytest.mark.parametrize("name, players", [
+    ("python", [("Yusuf Pathan", 287), ("Irfan Pathan", 259)]),      # no clear one
+    ("india", [("Indika Batuwitarachchi", 2)]),                      # only one, but hardly known
+])
+def test_a_weak_guess_is_asked_about(name, players):
+    api = search([(n, "India", m, CLOSE) for n, m in players])
+    r = call(api, "resolve_player", name=name)
+    assert r.status == "ambiguous" and "give no figures yet" in r.data["reason"]
+
+
+@pytest.mark.parametrize("name", ["gavasker", "Gavaskr"])
+def test_a_misspelled_old_player_is_not_swapped_for_a_namesake(name):
+    r = call(search([("Rohan Gavaskar", "India", 11, CLOSE)]), "resolve_player", name=name)
+    assert r.status == "not_found" and "Sunil Gavaskar" in r.data["reason"]
+
+
+def test_a_misspelled_old_player_who_finds_nobody_is_still_explained():
+    r = call(search([]), "resolve_player", name="sunil gavasker")
+    assert r.status == "not_found" and "Sunil Gavaskar" in r.data["reason"]
+
+
+@pytest.mark.parametrize("name", ["atapatu", "Athapathu"])
+def test_a_misspelled_shared_surname_still_means_the_man(name):
+    asked = []
+
+    def reply(request):
+        q = request.url.params["q"]
+        asked.append(q)
+        return httpx.Response(200, json={"meta": {"build_id": 1}, "data": {"players": [
+            {"player_id": "00000001", "name": q, "full_name": q, "match": "exact", "gender": "male",
+             "main_team": "Sri Lanka", "matches": 270, "years": "2008–2026"}]}})
+
+    http = httpx.Client(transport=httpx.MockTransport(reply), base_url="http://cricstat")
+    r = call(ApiClient(http=http), "resolve_player", name=name)
+    assert r.status == "ok" and asked[0] == "Marvan Atapattu"

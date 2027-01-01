@@ -4,6 +4,7 @@ List reviewed by the owner (2026-12-24). A name is matched by its full name or a
 of it, or by the surname alone only where no well-known current player shares that surname.
 """
 import re
+from difflib import SequenceMatcher
 from typing import Optional
 
 DATA_STARTS = "December 2001"
@@ -58,6 +59,19 @@ def legend_for(name: str) -> Optional[tuple]:
     meant = _norm(ALIASES.get(q) or SHORT_ALIASES.get(q) or q)
     for full, country, by_surname in LEGENDS:
         if meant == _norm(full) or (by_surname and q == _norm(full).split()[-1]):
+            return full, country
+    return None
+
+
+NEAR = 0.85        # "gavasker" for Gavaskar is 0.875
+
+
+def legend_near(name: str) -> Optional[tuple]:
+    """legend_for with a letter or two wrong. Only for a name the search couldn't match as typed."""
+    q = _norm(name)
+    for full, country, by_surname in LEGENDS:
+        forms = [_norm(full)] + ([_norm(full).split()[-1]] if by_surname else [])
+        if any(SequenceMatcher(None, q, f).ratio() >= NEAR for f in forms):
             return full, country
     return None
 

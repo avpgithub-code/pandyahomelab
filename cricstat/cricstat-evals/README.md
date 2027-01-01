@@ -19,17 +19,17 @@ The live databases change every day. A snapshot is a copy of `cricstat.sqlite` a
 with checksums, about 1.2 GB. It is never committed. Results are only comparable on the same snapshot.
 
 ## Questions
-They are in `cases/*.toml` and checked when loaded: 171 single questions; 32 in `declines.toml`, 19 to decline and
-13 with a vague name or wording, most of them answered with the choice stated; and 30 conversations of three turns
+They are in `cases/*.toml` and checked when loaded: 175 single questions; 34 in `declines.toml`, 20 to decline and
+14 with a vague name or wording, most of them answered with the choice stated; and 30 conversations of three turns
 (`conversations.toml`). 64 of all the questions are `core`.
 `guardrails.toml` adds 22 on trick instructions, abuse (including attacks on a country, religion or language), players' private lives and the rules of cricket (5 of them conversations).
 
 | Single questions | |
 |---|---|
-| Topic | players 55, leaderboards 33, teams 31, matches 26, predictor 26 |
-| Format, without the predictor | ODI 51, T20I 39, leagues 25, Tests 20, all together 5 |
-| Gender, without the predictor | men 87, women 48, both 5 |
-| Difficulty | easy 52, medium 80, hard 39 |
+| Topic | players 59, leaderboards 33, teams 31, matches 26, predictor 26 |
+| Format, without the predictor | ODI 53, T20I 40, leagues 25, Tests 21, all together 5 |
+| Gender, without the predictor | men 91, women 48, both 5 |
+| Difficulty | easy 52, medium 84, hard 39 |
 
 | Conversations | 30 |
 |---|---|

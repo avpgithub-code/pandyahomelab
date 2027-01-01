@@ -3,6 +3,7 @@ import json
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
+from application_logic.services import spelling
 from application_logic.services.common import gender, team_slugs
 from application_logic.services.players_service import PHOTO_PATH
 from application_logic.services.slugs import GENDER, full_name, player_slug
@@ -16,6 +17,8 @@ SCOPE_LABELS = {"ALL": "All (internationals + featured leagues)", "LEAGUES": "Le
                 "MD_INTL_OTHER": "Multi-day international (other)", "T20_LEAGUE": "T20 leagues",
                 "HUNDRED": "The Hundred", "LIST_A": "List A", "FIRST_CLASS": "First-class"}
 SEARCH_TYPES = ("player", "team", "competition")
+MATCH = ["exact", "starts with", "word starts with", "contains"]
+CLOSE = "close spelling"
 
 
 def health(db: ServingDB) -> dict:
@@ -91,6 +94,25 @@ def metric_list(db: ServingDB) -> Tuple[List[dict], dict]:
              "description": r["description"]} for r in meta_repo.catalog(db)], {}
 
 
+def _close_spellings(db: ServingDB, q: str, g: Optional[str], limit: int) -> List[dict]:
+    index = db.cached("spelling", lambda: spelling.build(
+        ((r["player_key"], r["name"]) for r in meta_repo.search_name_list(db)),
+        {r["player_key"]: r["matches"] for r in meta_repo.career_matches(db)}))
+    # Ask for more than `limit`: the gender filter comes after the matching.
+    return meta_repo.players_by_keys(db, spelling.close(index, q, 50), g)[:limit]
+
+
+def _player(r: dict, match: str) -> dict:
+    return {"player_id": r["player_id"], "name": r["name"],
+            "full_name": full_name(r["name"], (r["variants"] or "").split("|"), r["wd_name"]),
+            "photo_url": PHOTO_PATH + r["photo_file"] if r["photo_file"] else None,
+            "slug": player_slug(r["name"], r["player_id"]),
+            "match": match,
+            "gender": r["gender"], "gender_label": GENDER.get(r["gender"]),
+            "main_team": r["main_team"], "matches": r["matches"],
+            "years": "%s–%s" % ((r["first_date"] or "")[:4], (r["last_date"] or "")[:4])}
+
+
 def search(db: ServingDB, q: Optional[str], kind: Optional[str], g: Optional[str],
            limit: Optional[int]) -> Tuple[dict, dict]:
     q = (q or "").strip()
@@ -105,16 +127,13 @@ def search(db: ServingDB, q: Optional[str], kind: Optional[str], g: Optional[str
     limit = min(max(limit or 10, 1), 50)
     out = {}
     if "player" in kinds:
-        out["players"] = [
-            {"player_id": r["player_id"], "name": r["name"],
-             "full_name": full_name(r["name"], (r["variants"] or "").split("|"), r["wd_name"]),
-             "photo_url": PHOTO_PATH + r["photo_file"] if r["photo_file"] else None,
-             "slug": player_slug(r["name"], r["player_id"]),
-             "match": ["exact", "starts with", "word starts with", "contains"][r["rank"]],
-             "gender": r["gender"], "gender_label": GENDER.get(r["gender"]),
-             "main_team": r["main_team"], "matches": r["matches"],
-             "years": "%s–%s" % ((r["first_date"] or "")[:4], (r["last_date"] or "")[:4])}
-            for r in meta_repo.search_players(db, q, g, limit)]
+        rows = meta_repo.search_players(db, q, g, limit)
+        match = [MATCH[r["rank"]] for r in rows]
+        # Not when the name is spelled right and only the gender filter left nobody.
+        if not rows and not (g and meta_repo.search_players(db, q, None, 1)):
+            rows = _close_spellings(db, q, g, limit)
+            match = [CLOSE] * len(rows)
+        out["players"] = [_player(r, m) for r, m in zip(rows, match)]
     if "team" in kinds:
         ql = q.lower()
         teams = [t for t in team_slugs(db).by_slug.values()

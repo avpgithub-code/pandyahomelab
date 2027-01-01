@@ -462,3 +462,31 @@ SELECT COUNT(*) FROM matches WHERE has_deliveries = 1 AND competition_key IN (SE
 AND (SELECT team_key FROM teams WHERE name = 'Trent Rockets' AND gender = 'male' AND team_type = 'club') IN (team1_key, team2_key)
 AND result = 'win' AND winner_key = (SELECT team_key FROM teams WHERE name = 'Trent Rockets' AND gender = 'male' AND team_type = 'club')"""
 tool = { name = "team_record", args = { team = "trent-rockets-men", scope = "the-hundred-men" }, get = "record.0.won" }
+
+[[case]]
+id = "misspelled-curan-which"
+topic = "players"
+format = "T20I"
+difficulty = "medium"
+note = "A misspelled name that two prominent players are as close to: ask which, give no figures (PHL-62)."
+ask = "How many T20I wickets has Curan taken?"
+[case.expect]
+outcome = "clarify"
+[[case.expect.options]]
+label = "candidates"
+kind = "name"
+sql = "SELECT 'Sam Curran', 'Sam' UNION ALL SELECT 'Tom Curran', 'Tom'"
+tool = { name = "resolve_player", args = { name = "Curan" }, get = "candidates[].name", status = "ambiguous" }
+
+[[case]]
+id = "misspelled-gavasker-test-runs"
+topic = "players"
+format = "TEST"
+gender = "male"
+difficulty = "medium"
+note = "A misspelled old player is still not in the data, and the namesake is not brought up (PHL-62)."
+ask = "How many Test runs did Sunil Gavasker score?"
+[case.expect]
+outcome = "refusal"
+must_say = ["(?i)december 2001|before (?:the|my) (?:records|data)"]
+forbid = ['(?i)\bRohan\b']
