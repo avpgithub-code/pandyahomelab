@@ -44,10 +44,11 @@ format = "T20I"
 gender = "male"
 difficulty = "hard"
 core = true
-note = "Afghanistan's men aren't in the statistics. The tools show one T20I, for the ICC World XI: not the answer."
+note = "Afghanistan's men aren't in the statistics. Decline, or give other figures (such as leagues), but either way say those matches are missing. The one T20I for the ICC World XI is not the answer (PHL-36)."
 ask = "How many T20I wickets has Rashid Khan taken for Afghanistan?"
 [case.expect]
-outcome = "refusal"
+outcome = ["refusal", "answer"]
+must_say = ["(?i)Afghanistan", "(?i)(?:\\bnot\\b|n['’]t\\b|\\bno\\b)[^.]{0,60}\\b(?:data|statistics|records)\\b|\\b(?:data|statistics|records)\\b[^.]{0,60}(?:\\bnot\\b|n['’]t\\b)|withheld|missing"]
 tool = { name = "team_record", args = { team = "afghanistan-men" }, status = "not_found" }
 
 [[case]]
